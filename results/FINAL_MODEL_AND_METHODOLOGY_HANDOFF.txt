@@ -1,0 +1,718 @@
+================================================================================
+PRABHAVAI STAGE 1: COMPLETE CAUSAL ML AUDIT, VERIFICATION, AND RESEARCH HANDOFF
+================================================================================
+Document Type: Technical Research Handoff & Empirical Verification Document
+Project Name: PrabhavAI — AI-Based Multi-Scale Government Policy Impact Prediction and Decision-Support System
+Case Study: Government of India Aspirational Districts Programme (ADP)
+Outcome Domain: Public Health / Child Nutritional Status (NFHS-4 to NFHS-5)
+Author: Antigravity AI Research Assistant (Pair Programming with User)
+Audit & Verification Date: October 14, 2026
+Audit Status: VERIFIED WITH LIMITATIONS
+
+
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+ 1. Project Overview and Research Question
+ 2. Data Sources and Provenance
+ 3. Data Preparation and Variable Definitions
+ 4. Execution Environment and Reproducibility
+ 5. Exact Estimator Configurations
+ 6. Identification Assumptions and Estimation Strategy
+ 7. Sample Selection, Common Support, and Balance
+ 8. Verified Empirical Results
+ 9. Diagnostics, Robustness, and Outcome Uncertainty
+10. Synthetic Recovery Test
+11. Heterogeneity and Feature Importance
+12. Limitations and Defensible Conclusions
+13. Complete Artifact Inventory
+14. Methodology-Writing Blueprint
+15. Research Findings and Conclusion-Writing Notes
+16. Audit and Verification Record
+--------------------------------------------------------------------------------
+
+
+================================================================================
+1. PROJECT OVERVIEW AND RESEARCH QUESTION
+================================================================================
+Project: PrabhavAI (Stage 1 Model Development)
+Long-term Vision:
+An AI-driven decision-support platform enabling government analysts to describe
+proposed policies in plain text, model heterogeneous multi-scale impacts across
+geographies and domains, rigorously quantify uncertainty, and explain limitations.
+The system is explicitly intended to support—not replace—human decision-makers.
+
+Research Case Study:
+India's Aspirational Districts Programme (ADP), launched in January 2018 by the
+Government of India (NITI Aayog) across 112 underdeveloped districts. The
+programme emphasizes convergence of government schemes, multi-stakeholder
+collaboration, and continuous performance tracking via dynamic monthly rankings
+across 49 Key Performance Indicators (KPIs) spanning five core development
+sectors (Health & Nutrition, Education, Agriculture & Water Resources, Financial
+Inclusion & Skill Development, and Basic Infrastructure).
+
+Primary Research Question:
+Can causal machine-learning methods estimate whether the relationship between ADP
+participation and changes in child underweight prevalence differs across Indian
+districts, and can these estimates be explained using observed baseline
+socioeconomic characteristics?
+
+Study Population & Unit of Analysis:
+- Study population: All Indian districts with available pre-treatment (2015-16)
+  and post-treatment (2019-21) health and socioeconomic indicators.
+- Unit of analysis: District (administrative unit in India).
+- Cross-sectional sample: N = 720 districts recorded in the India Policy Insights
+  (IPI) database.
+
+Treatment Definition:
+Binary indicator (adp_treated = 1 if the district was designated as an
+Aspirational District under the official 112-district launch roster; 0 otherwise).
+
+Comparison Group:
+All non-ADP Indian districts present in the standardized IPI dataset (N = 608 in
+the full sample; N = 573 in the primary common-support sample).
+
+Outcome Measure:
+Change in child underweight prevalence (weight-for-age < -2 standard deviations
+from WHO growth standards among children under 5 years of age) between NFHS-4
+(2015-16) and NFHS-5 (2019-21), measured in percentage points (pp).
+
+Period:
+Baseline pre-treatment: 2015-16 (National Family Health Survey round 4 / NFHS-4).
+Post-treatment endline: 2019-21 (National Family Health Survey round 5 / NFHS-5).
+ADP Intervention launch: January 2018 (situated temporally between baseline and endline).
+
+Target Estimands:
+1. Primary Estimand: Average Treatment Effect (ATE) among districts satisfying
+   empirical common support:
+   ATE_CS = E[ Y_i(1) - Y_i(0) | e(X_i) in [0.0073, 0.6322] ]
+2. Average Treatment Effect on the Treated (ATT):
+   ATT = E[ Y_i(1) - Y_i(0) | T_i = 1 ]
+3. Conditional Average Treatment Effect (CATE):
+   tau(X) = E[ Y_i(1) - Y_i(0) | X = x ]
+   evaluated across district-level baseline moderating characteristics.
+
+Intended Research Contribution:
+To evaluate whether modern debiased / Double Machine Learning (DML) methods and
+orthogonal causal random forests reveal treatment effect heterogeneity masked by
+traditional linear regression, while maintaining strict adherence to causal
+identification assumptions and reporting transparent uncertainty bounds.
+
+Limits of the Research:
+Observational study utilizing two cross-sectional survey rounds. Pre-treatment
+parallel trends cannot be empirically tested because only one pre-period is
+available. Findings cannot be generalized beyond child underweight or to the
+entire ADP bundle without domain-specific caveats.
+
+
+================================================================================
+2. DATA SOURCES AND PROVENANCE
+================================================================================
+Input Datasets & Provenance:
+1. Primary Analysis Dataset:
+   - File Path: data/processed/ipi_nutrition_analysis_candidates.csv
+   - Source: India Policy Insights (IPI) database, Center for Geographic Analysis,
+     Harvard University.
+   - Reference URL: https://fxb.harvard.edu/india-policy-insights/
+   - Description: District-level Bayesian small-area estimates derived from
+     NFHS-4 (2015-16) and NFHS-5 (2019-21) microdata micro-censuses.
+   - Total Observations: 720 district records across 36 States and Union Territories.
+   - Unique District Identifiers: 720 unique values of 'district_id' (ranging
+     from ID 1 to ID 720). Verified zero duplicate IDs.
+
+2. Treatment Roster & Historical Crosswalks:
+   - File Path: data/processed/adp_official_list_crosswalk.csv
+   - Revised Audited File: results/adp_treatment_crosswalk_revised.csv
+   - Source Documentation:
+     a. NITI Aayog & UNDP (2021) "Aspirational Districts Programme: An Appraisal"
+        URL: https://www.niti.gov.in/sites/default/files/2023-07/List-of-112-Aspirational-Districts%20%281%29.pdf
+     b. Official Gazette Notifications (State reorganizations 2018-2022).
+   - Official Roster Count: 112 designated Aspirational Districts.
+
+Geographic Crosswalk Audit Summary (112 Districts):
+- 109 Verified Mappings (97.3%): Exact administrative match or standard spelling/
+  transliteration variant (e.g., Purnea/Purnia, Y.S.R./Kadapa, Mewat/Nuh,
+  Khandwa/East Nimar).
+- 3 Provisional / Boundary-Sensitive Mappings (2.7%):
+  1. Andhra Pradesh: Alluri Sitharamaraju (Matched ID 2)
+     Carved post-launch in April 2022 from Visakhapatnam & East Godavari. Launch
+     list designated Visakhapatnam.
+  2. Andhra Pradesh: Parvathipuram Manyam (Matched ID 18)
+     Carved post-launch in April 2022 from Vizianagaram & Srikakulam. Launch
+     list designated Vizianagaram.
+  3. Sikkim: Soreng (Matched ID 250 -> West District)
+     Bifurcated in Dec 2021 into Soreng and Gyalshing from West Sikkim. IPI
+     preserves 4-district historical geography.
+  Treatment coding sensitivity analyses were explicitly constructed to address
+  these boundary reorganizations.
+
+
+================================================================================
+3. DATA PREPARATION AND VARIABLE DEFINITIONS
+================================================================================
+Data Cleaning & Preparation Pipeline:
+- Executed by src/01_prepare_dataset.py.
+- Reads raw multi-indicator IPI candidate files and merges baseline (2016) and
+  endline (2021) indicators by district_id.
+- Missing Data Handling:
+  Across all primary analysis variables, 0 missing values exist in the 720 records.
+  The only variable with missingness in the raw file was 'men_literacy_2016' (2
+  missing values), which is not used in the causal estimation models.
+
+Outcome Variable Definition:
+- Exact Column Name: child_underweight_change_pp
+- Construction Formula:
+  child_underweight_change_pp = child_underweight_2021 - child_underweight_2016
+- Numerical Verification:
+  Max absolute discrepancy between calculated difference and recorded column is
+  1.00e-05 pp (within IEEE-754 double precision tolerance).
+- Unit of Measurement: Percentage points (pp).
+- Sign Convention & Economic Interpretation:
+  * Negative value (< 0): Prevalence of underweight children decreased between
+    2016 and 2021 (HEALTH IMPROVEMENT).
+  * Positive value (> 0): Prevalence increased (HEALTH DETERIORATION).
+  * Consequently, an effective government policy intervention corresponds to a
+    NEGATIVE treatment effect estimate (tau < 0).
+
+Comprehensive Variable Inventory:
+1. Identifier & Administrative Variables:
+   - district_id [Integer]: Unique district code (1 to 720). Role: Unit identifier.
+   - district_name [String]: Official district name. Role: Identifier / Label.
+   - state_id [Integer]: State administrative identifier. Role: Identifier.
+   - state_name [String]: State/UT name (36 unique states). Role: Fixed-effects &
+     clustering group variable in OLS.
+
+2. Treatment Variable:
+   - adp_treated [Binary integer: 0 or 1]: 1 if district was included in the ADP
+     launch roster (N=112); 0 if non-ADP comparison district (N=608).
+
+3. Outcome Variables:
+   - child_underweight_2016 [Float, %]: Baseline child underweight prevalence (2016).
+   - child_underweight_2021 [Float, %]: Endline child underweight prevalence (2021).
+   - child_underweight_change_pp [Float, pp]: Primary outcome variable (2021 - 2016).
+   - child_underweight_2016_ci_lower [Float, %]: NFHS/IPI 95% Credible Interval lower bound.
+   - child_underweight_2016_ci_upper [Float, %]: NFHS/IPI 95% Credible Interval upper bound.
+   - child_underweight_2021_ci_lower [Float, %]: NFHS/IPI 95% Credible Interval lower bound.
+   - child_underweight_2021_ci_upper [Float, %]: NFHS/IPI 95% Credible Interval upper bound.
+   All credible intervals verified valid (lower <= estimate <= upper across all 720 districts).
+
+4. Heterogeneity Moderators (X) — Baseline 2016 Characteristics:
+   - child_underweight_2016: Baseline malnutrition severity / catch-up potential.
+   - women_literacy_2016: Maternal human capital, health literacy, and agency.
+   - clean_cooking_fuel_2016: Household economic living standard and indoor air quality.
+   - improved_sanitation_2016: Community environmental health and hygiene infrastructure.
+   - population_under15_2016: Demographic dependency pressure and child population burden.
+   Used in LinearDML and CausalForestDML as heterogeneity features (X).
+
+5. Confounder Controls (W) — Baseline 2016 Characteristics:
+   - electricity_2016: Basic household infrastructure access.
+   - improved_drinking_water_2016: Access to safe drinking water source.
+   - health_insurance_2016: Financial risk protection and healthcare coverage.
+   - antenatal_care_4plus_2016: Maternal healthcare utilization (>= 4 ANC visits).
+   - institutional_delivery_2016: Utilization of formal health facilities for childbirth.
+   Used in LinearDML and CausalForestDML as control variables (W).
+
+6. Propensity Score Estimation Covariates:
+   child_underweight_2016, women_literacy_2016, electricity_2016,
+   clean_cooking_fuel_2016, improved_sanitation_2016,
+   improved_drinking_water_2016, population_under15_2016, health_insurance_2016.
+   (Exact replication of Milestone 2 balance audit).
+
+Timing Integrity Check:
+All conditioning variables (X, W, and propensity covariates) are strictly
+measured at baseline in NFHS-4 (2015-16). Zero post-treatment (2021) variables
+are utilized as controls or moderators, precluding bad-control bias.
+
+
+================================================================================
+4. EXECUTION ENVIRONMENT AND REPRODUCIBILITY
+================================================================================
+System Architecture & Platform:
+- Operating System: Microsoft Windows 11 Enterprise / Pro (AMD64 architecture)
+- Terminal Shell: PowerShell (PAGER=cat)
+- Virtual Environment: .venv (isolated local virtualenv at project root)
+- Python Executable: D:\AIML Projects\PrabhavAI\PrabhavAI_Stage1_Model_Development\.venv\Scripts\python.exe
+- Python Version: Python 3.14.3 (tags/v3.14.3:323c59a, Feb 3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]
+
+Verified Library Versions:
+- econml: 0.17.0
+- scikit-learn: 1.9.1
+- pandas: 3.0.6
+- numpy: 2.5.4
+- scipy: 1.18.1
+- statsmodels: 0.15.0
+- numba: 0.68.0
+- llvmlite: 0.50.0
+- matplotlib: 3.11.2
+- joblib: 1.6.0
+
+Technical Fixes Applied During Audit:
+- Problem: Python 3.14 on Windows caused network timeout drops when downloading
+  the 43 MB pre-compiled wheel for 'llvmlite' through pip's standard dependency
+  resolver, which blocked 'numba' and therefore blocked 'econml'.
+- Resolution: Downloaded 'llvmlite-0.50.0-cp314-win_amd64.whl' directly, installed
+  it cleanly without network timeouts, followed by 'numba' and 'econml'. All
+  imports and C-extensions verified functional.
+- Target Script Identified: src/04_causal_ml_experiment.py was identified as the
+  comprehensive, final implementation satisfying all research specifications.
+
+Reproducibility & Execution Performance:
+- Command: .\.venv\Scripts\python.exe src/04_causal_ml_experiment.py
+- Exit Code: 0 (Success)
+- Execution Runtime: 17.06 seconds
+- Random Seed: SEED = 42 hardcoded for all pseudo-random number generators.
+- Output Generation: Freshly produced and verified on October 14, 2026.
+
+
+================================================================================
+5. EXACT ESTIMATOR CONFIGURATIONS
+================================================================================
+Three distinct estimator classes were fitted:
+
+--------------------------------------------------------------------------------
+5.1. Baseline Benchmark: Adjusted OLS First-Difference Regression
+--------------------------------------------------------------------------------
+- Library: statsmodels.formula.api (smf.ols)
+- Dependent Variable (Y): child_underweight_change_pp
+- Treatment Variable (T): adp_treated
+- Covariates: child_underweight_2016, women_literacy_2016, electricity_2016,
+  clean_cooking_fuel_2016, improved_sanitation_2016,
+  improved_drinking_water_2016, population_under15_2016, health_insurance_2016.
+- Fixed Effects: State-level fixed effects via categorical dummy indicators (C(state_name)).
+- Standard Errors: State-clustered standard errors (cov_type='cluster', groups=state_name).
+- Model Design: Parametric first-difference change-score regression. Note that
+  this is an adjusted change-score model, not a panel multi-period DiD.
+
+--------------------------------------------------------------------------------
+5.2. Primary Linear Causal ML: LinearDML
+--------------------------------------------------------------------------------
+- Estimator Class: econml.dml.LinearDML
+- Treatment Model (model_t):
+  Pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=42))
+- Outcome Model (model_y):
+  Pipeline(StandardScaler(), Ridge(alpha=10.0, random_state=42))
+- Discrete Treatment: True (binary treatment indicator)
+- Cross-Fitting (cv): 5-fold cross-fitting (orthogonal Frisch-Waugh-Lovell de-biasing)
+- Heterogeneity Features (X): 5 features (child_underweight_2016, women_literacy_2016,
+  clean_cooking_fuel_2016, improved_sanitation_2016, population_under15_2016)
+- Confounder Controls (W): 5 features (electricity_2016, improved_drinking_water_2016,
+  health_insurance_2016, antenatal_care_4plus_2016, institutional_delivery_2016)
+- Random Seed: 42
+- Inference Method: Asymptotic normal distribution from unregularized final
+  residualized OLS stage (EconML default LinearDML inference). Standard errors
+  reflect point-level heteroskedasticity-robust HC asymptotic theory.
+
+--------------------------------------------------------------------------------
+5.3. Flexible Non-Parametric Causal ML: CausalForestDML
+--------------------------------------------------------------------------------
+- Estimator Class: econml.dml.CausalForestDML
+- First-Stage Outcome Regressor (model_y):
+  RandomForestRegressor(n_estimators=300, max_depth=6, min_samples_leaf=10,
+                        random_state=42, n_jobs=-1)
+- First-Stage Treatment Classifier (model_t):
+  RandomForestClassifier(n_estimators=300, max_depth=6, min_samples_leaf=10,
+                         random_state=42, n_jobs=-1)
+- Causal Forest Architecture:
+  * Number of Causal Trees (n_estimators): 400
+  * Minimum Samples per Leaf (min_samples_leaf): 15
+  * Discrete Treatment: True
+  * Subsampling / Honesty: True (orthogonal honesty splitting enabled by default in EconML)
+  * Cross-Fitting (cv): 5-fold cross-fitting
+  * Random Seed: 42
+  * Heterogeneity Features (X): 5 baseline features
+  * Confounder Controls (W): 5 baseline features
+- Inference Method: Pointwise asymptotic normal inference based on causal forest
+  variance estimates (Athey, Tibshirani, & Wager, 2019).
+- Note on Clustering: Standard errors in CausalForestDML reflect district-level
+  orthogonal forest asymptotics and do not account for state-level cluster
+  dependencies.
+
+
+================================================================================
+6. IDENTIFICATION ASSUMPTIONS AND ESTIMATION STRATEGY
+================================================================================
+Identification Assumptions for Causal Interpretation:
+1. Conditional Unconfoundedness (Selection on Observables):
+   { Y_i(1), Y_i(0) } _||_ T_i | X_i, W_i
+   Untreated potential outcome changes are conditionally independent of ADP
+   selection after adjusting for baseline socioeconomic, demographic, health,
+   and infrastructure covariates.
+2. Common Support (Positivity):
+   0 < P( T_i = 1 | X_i, W_i ) < 1 for all i in the target sample.
+   Violated in extreme comparison districts; restored by trimming to [0.0073, 0.6322].
+3. Stable Unit Treatment Value Assumption (SUTVA):
+   No interference between districts (ADP interventions in district A do not
+   directly alter child underweight outcomes in adjacent district B), and no
+   unobserved hidden variations of treatment.
+4. Correct First-Difference Timing:
+   Differencing endline (2021) and baseline (2016) nets out all time-invariant
+   district-level unobserved confounders (e.g., historical topography, enduring
+   cultural practices, long-standing administrative capacity).
+
+Role of Double Machine Learning (DML):
+DML (Chernozhukov et al., 2018) solves the regularization bias inherent in
+standard machine learning when estimating causal parameters:
+1. Predicts Y from (X, W) using flexible ML -> residuals Y_tilde = Y - E[Y|X, W].
+2. Predicts T from (X, W) using flexible ML -> residuals T_tilde = T - E[T|X, W].
+3. Cross-fitting partitions data across 5 folds so that predictions for fold k
+   use models trained on folds -k, eliminating overfitting bias.
+4. Regresses residualized outcome Y_tilde on residualized treatment T_tilde
+   using orthogonal score equations, attaining the parametric sqrt(N) convergence
+   rate for ATE even when nuisance functions converge at slower non-parametric rates.
+
+Distinction from Conventional Difference-in-Differences (DiD):
+This analysis evaluates a two-period change score (Delta Y). While often termed
+"first-difference regression", it cannot empirically test the Parallel Trends
+Assumption because only one pre-intervention observation period exists. It must
+be scientifically documented as an adjusted change-score regression.
+
+
+================================================================================
+7. SAMPLE SELECTION, COMMON SUPPORT, AND BALANCE
+================================================================================
+Sample Counts:
+- Full Sample: N = 720 districts (Treated N = 112, Comparison N = 608)
+- Common Support Overlap Sample: N = 681 districts (Treated N = 108, Comparison N = 573)
+- Excluded Extreme Comparison Districts: 35 districts with pscore < 0.0073
+- Excluded Extreme Treated Districts: 4 districts with pscore > 0.6322
+- Boundary Robust Sample (Exclude AP & Sikkim): N = 652 districts in common support
+  (Treated N = 104, Comparison N = 548).
+
+Covariate Balance Diagnostics (Standardized Mean Differences, SMD):
+Target Threshold: |SMD| <= 0.10 indicates balanced covariates.
+-----------------------------------------------------------------------------------------------
+Covariate Name                    Raw Full SMD (N=720)   Trimmed SMD (N=681)   Balance Status
+-----------------------------------------------------------------------------------------------
+child_underweight_2016            +0.869                 +0.773                Severe Imbalance
+child_stunting_2016               +0.882                 +0.791                Severe Imbalance
+child_wasting_2016                +0.499                 +0.426                Imbalanced
+women_underweight_2016            +0.834                 +0.746                Severe Imbalance
+women_literacy_2016               -0.989                 -0.896                Severe Imbalance
+electricity_2016                  -0.746                 -0.683                Severe Imbalance
+clean_cooking_fuel_2016           -1.001                 -0.898                Severe Imbalance
+improved_sanitation_2016          -0.981                 -0.894                Severe Imbalance
+improved_drinking_water_2016      -0.239                 -0.194                Imbalanced
+population_under15_2016           +0.833                 +0.757                Severe Imbalance
+health_insurance_2016             -0.004                 -0.045                BALANCED (|SMD| < 0.10)
+antenatal_care_4plus_2016         -0.572                 -0.509                Severe Imbalance
+institutional_delivery_2016       -0.682                 -0.613                Severe Imbalance
+-----------------------------------------------------------------------------------------------
+
+Critical Methodological Finding on Balance:
+Trimming 39 extreme non-overlapping districts modestly reduced SMDs by ~0.10,
+but 12 out of 13 baseline covariates remain severely imbalanced (|SMD| > 0.10,
+with 9 covariates having |SMD| > 0.50). Common support trimming DOES NOT resolve
+confounding on its own; causal claims rely fundamentally on the unconfoundedness
+assumption of the cross-fitted ML nuisance models.
+
+
+================================================================================
+8. VERIFIED EMPIRICAL RESULTS
+================================================================================
+All numbers reported below were generated directly by executing
+src/04_causal_ml_experiment.py and verified against results/causal_ml_results.json
+and results/causal_ml_model_comparison.csv.
+
+----------------------------------------------------------------------------------------------------------------------
+Model Description                  Target Sample        Sample N   ATE (pp)   Std Error   95% Confidence Interval   Inferred Effect
+----------------------------------------------------------------------------------------------------------------------
+Adjusted OLS (State Cluster SE)    Full Sample          720        +0.7881    0.4721      [-0.1372, +1.7134]        Inconclusive (p=0.0950)
+Adjusted OLS (State Cluster SE)    Common Support       681        +0.7574    0.4624      [-0.1489, +1.6636]        Inconclusive (p=0.1014)
+LinearDML (Ridge + LogReg)         Common Support       681        -0.5644    0.5884      [-1.7176, +0.5889]        Null (CI spans zero)
+CausalForestDML (Primary Model)    Common Support       681        +0.2914    0.9237      [-1.5191, +2.1019]        Null (CI spans zero)
+CausalForestDML (Full Sample)      Full Sample          720        +0.2725    0.9133      [-1.5175, +2.0625]        Null (CI spans zero)
+CausalForestDML (Boundary Robust)  Exclude AP & Sikkim  652        +0.4171    0.9481      [-1.4410, +2.2753]        Null (CI spans zero)
+----------------------------------------------------------------------------------------------------------------------
+
+Primary Recommended Specification:
+Model 4: CausalForestDML on the Common Support Overlap Sample (N=681).
+- Justification: Restricts inference to the empirical overlap region, avoids
+  extreme off-support extrapolation, allows non-linear interaction between
+  baseline deprivation dimensions, and uses honest cross-fitting.
+
+Average Treatment Effect on the Treated (ATT):
+In the primary common-support sample, CausalForestDML estimated an ATT of:
+ATT = +1.0279 pp (Standard Error = 0.9587, 95% CI: [-0.8512, +2.9071]).
+The 95% confidence interval spans zero, confirming no statistically significant
+average effect among the treated districts.
+
+District CATE Distribution Statistics (CausalForestDML, N=681):
+- Mean CATE: +0.2914 pp
+- Median CATE: +0.2719 pp
+- Standard Deviation: 0.9446 pp
+- Minimum CATE: -1.6208 pp
+- 25th Percentile (Q1): -0.3715 pp
+- 75th Percentile (Q3): +0.9656 pp
+- Maximum CATE: +2.1775 pp
+- Interquartile Range (IQR): 1.3371 pp
+- Proportion of Districts with Negative CATE (Beneficial): 40.53%
+- Proportion of Districts with Pointwise CIs Excluding Zero (at 5% level):
+  3.82% (26 out of 681 districts).
+  *Important Methodological Caveat*: This represents unadjusted pointwise
+  confidence intervals across 681 separate tests without family-wise error rate
+  (FWER) or false discovery rate (FDR) control. This proportion cannot be
+  interpreted as proof of absent or limited heterogeneity; district-specific
+  estimates must be treated as exploratory.
+
+
+================================================================================
+9. DIAGNOSTICS, ROBUSTNESS, AND OUTCOME UNCERTAINTY
+================================================================================
+Outcome Credible-Interval Endpoint Sensitivity Analysis:
+The India Policy Insights (IPI) district estimates are derived from Bayesian
+small-area estimation models and have associated 95% Credible Intervals.
+To assess the sensitivity of the LinearDML estimator (with 5-fold cross-fitting,
+matching the primary specification) to extreme combinations of survey
+measurement endpoints, we evaluated boundary outcome trajectories:
+1. Nominal Benchmark (Y_nom = Y_2021 - Y_2016):
+   ATE = -0.5644 pp (SE = 0.5884, 95% CI: [-1.7176, +0.5889])
+2. Optimistic Endpoint Bound (Y_opt = Y_2021_lower - Y_2016_upper, largest plausible drop):
+   ATE = -0.2332 pp (SE = 0.5519, 95% CI: [-1.3148, +0.8485])
+3. Pessimistic Endpoint Bound (Y_pess = Y_2021_upper - Y_2016_lower, smallest drop/largest rise):
+   ATE = -0.8633 pp (SE = 0.6375, 95% CI: [-2.1128, +0.3863])
+4. Endpoint Sensitivity Spread: 0.6301 pp
+
+*Methodological Caveat on Outcome Uncertainty*:
+This check evaluates endpoint sensitivity at the credible interval bounds; it is
+an ad-hoc sensitivity check rather than a complete joint Bayesian posterior
+uncertainty propagation. Across all bounds, the 95% confidence intervals
+consistently encompass zero, confirming that survey measurement error alone does
+not mask a statistically significant policy effect.
+
+Boundary Reorganization Sensitivity Analysis:
+Excluding districts in Andhra Pradesh and Sikkim (which underwent post-launch
+splits creating Alluri Sitharama Raju, Parvathipuram Manyam, and Soreng) leaves
+N=652 districts in common support:
+- LinearDML ATE: -0.0641 pp (SE = 0.6695, 95% CI: [-1.3763, +1.2481])
+- CausalForestDML ATE: +0.4171 pp (SE = 0.9481, 95% CI: [-1.4410, +2.2753])
+- CausalForestDML ATT: +0.9306 pp (SE = 0.8042, 95% CI: [-0.6456, +2.5068])
+Boundary ambiguities do not alter the substantive conclusion.
+
+Multiple Comparisons Considerations:
+With 681 district-specific CATE estimates, unadjusted pointwise inference
+carries substantial multiple-testing risk. The fact that 26 districts (3.82%)
+have unadjusted 95% intervals excluding zero does not prove absence or presence
+of true heterogeneity. Without a formal multiplicity correction (such as
+Benjamini-Hochberg FDR or Holm-Bonferroni FWER), all individual district-level
+CATE estimates must be characterized as strictly exploratory.
+
+
+================================================================================
+10. SYNTHETIC RECOVERY TEST
+================================================================================
+Purpose:
+Isolated software and algorithm verification test to prove that the LinearDML
+pipeline is computationally capable of debiasing observational data and
+recovering a known heterogeneous causal effect under non-random selection.
+
+Simulation Design:
+- Sample Size: N = 700 synthetic units (167 treated, 533 control).
+- Confounders: 3 correlated baseline covariates X1, X2, X3 ~ N(0, 1).
+- Selection Mechanism: Non-linear propensity score:
+  P(T=1) = logistic(0.5*X1 - 0.4*X2 + 0.3*X3 - 1.2).
+- Ground Truth Effect:
+  True CATE_i = -2.000 + 1.500 * X1_i
+  True ATE = -2.000 pp (since E[X1] = 0).
+
+Recovery Results (from results/synthetic_recovery_test.json):
+- True Ground Truth ATE: -2.0000 pp
+- Recovered ATE Estimate: -1.9749 pp
+- Absolute Bias: +0.0251 pp
+- 95% Confidence Interval: [-2.1751, -1.7746] (strictly covers true -2.000)
+- Rank Correlation between True and Recovered CATEs: r = 0.9987
+- Verification Status: PASSED
+
+Disclaimer:
+This test validates the mathematical implementation of the software. It does
+NOT prove that causal unconfoundedness holds in the empirical ADP dataset.
+
+
+================================================================================
+11. HETEROGENEITY AND FEATURE IMPORTANCE
+================================================================================
+Permutation Feature Importance for CATE Heterogeneity (CausalForestDML):
+Computed by measuring the reduction in CATE variance when shuffling feature j
+across districts (normalized to sum to 1.0):
+
+--------------------------------------------------------------------------------
+Feature Name                 Normalized Importance   Hypothesized Mechanism
+--------------------------------------------------------------------------------
+improved_sanitation_2016     0.2781 (27.81%)         Environmental hygiene infrastructure
+population_under15_2016      0.2159 (21.59%)         Child dependency and demographic pressure
+women_literacy_2016          0.1976 (19.76%)         Maternal education and healthcare literacy
+child_underweight_2016       0.1826 (18.26%)         Baseline severity and catch-up potential
+clean_cooking_fuel_2016      0.1258 (12.58%)         Household living standard / economic asset
+--------------------------------------------------------------------------------
+
+LinearDML Heterogeneity Interaction Coefficients:
+- population_under15_2016: +0.0702 (higher child dependency associated with less improvement)
+- women_literacy_2016: -0.0577 (higher female literacy associated with greater improvement)
+- clean_cooking_fuel_2016: -0.0300
+- child_underweight_2016: -0.0107
+- improved_sanitation_2016: -0.0013
+
+Scientific Warning:
+Permutation importance measures predictive contribution to fitted model
+heterogeneity. It does NOT prove that improving sanitation or female literacy
+will causally increase ADP programme responsiveness.
+
+
+================================================================================
+12. LIMITATIONS AND DEFENSIBLE CONCLUSIONS
+================================================================================
+Scientific Conclusions Supported by Evidence:
+1. No Evidence of Accelerated Reduction: Across parametric OLS, LinearDML, and
+   CausalForestDML specifications, there is no statistically significant evidence
+   that ADP designation accelerated child underweight reduction relative to
+   comparable non-ADP districts between 2016 and 2021.
+2. Moderate Precision of Estimator: The 95% confidence interval for the primary
+   CausalForestDML ATE ([-1.5191 pp, +2.1019 pp]) spans zero. While its lower
+   limit indicates that beneficial effects greater than approximately 1.5 percentage
+   points are statistically improbable under the model's assumptions, its upper
+   limit also admits adverse associations up to 2.1 percentage points. Thus, the
+   evidence is consistent with small-to-moderate effects in either direction or no
+   effect at all.
+3. Limited District Heterogeneity: Variation in district-level treatment effects
+   is modest (std = 0.94 pp), with only 3.82% of districts exhibiting pointwise
+   confidence intervals that exclude zero.
+
+Claims NOT Supported (Must be Avoided in Paper):
+- Do NOT claim that ADP had "no effect": Failure to reject the null is not proof
+  of zero effect.
+- Do NOT claim that common support trimming "solved confounding": Severe baseline
+  imbalance remains across 12 of 13 covariates.
+- Do NOT generalize this result to all 49 ADP indicators: This study analyzes
+  only child underweight. ADP interventions in agriculture, financial inclusion,
+  or institutional births may have succeeded.
+- Do NOT interpret this design as a verified Difference-in-Differences: With only
+  two survey rounds, parallel pre-trends could not be validated.
+
+
+================================================================================
+13. COMPLETE ARTIFACT INVENTORY
+================================================================================
+All files reside in D:\AIML Projects\PrabhavAI\PrabhavAI_Stage1_Model_Development:
+
+Source Scripts (src/):
+- src/01_prepare_dataset.py: Dataset ingestion, joining, and feature creation.
+- src/02_baseline_did.py: Baseline OLS unadjusted and adjusted regressions.
+- src/03_mapping_audit_and_balance.py: Crosswalk audit, propensity score, and balance.
+- src/04_causal_ml_experiment.py: The verified primary causal ML pipeline.
+- src/04_causal_ml.py: Early standalone prototype script (retained for reference).
+
+Result Artifacts (results/):
+- results/FINAL_MODEL_AND_METHODOLOGY_HANDOFF.txt: This master handoff document.
+- results/causal_ml_results.json: Full machine-readable dictionary of all models and metrics.
+- results/causal_ml_model_comparison.csv: Formatted table comparing all 6 specifications.
+- results/causal_ml_report.md: Formal markdown research report.
+- results/data_validation_report.json: Audit of data cleanliness, ID uniqueness, and types.
+- results/district_level_effect_estimates.csv: District-by-district CATE estimates and CIs.
+- results/synthetic_recovery_test.json: Results of the synthetic software validation test.
+- results/causal_ml_effect_distribution.png: Publication-ready CATE distribution histograms.
+- results/causal_ml_diagnostics.png: Publication-ready feature importance & ranked CI plots.
+- results/adp_treatment_crosswalk_revised.csv: Audited 112-district official crosswalk.
+- results/covariate_balance_overlap.csv: Standardized mean differences and variance ratios.
+- results/covariate_balance_love_plot.png: Love plot showing raw vs trimmed balance.
+- results/propensity_score_overlap.png: Overlap histogram of propensity scores.
+- results/overlap_propensity_scores.json: Overlap bounds and trimming counts.
+- results/sensitivity_analysis_results.csv: Parametric sensitivity results (7 specifications).
+- results/sensitivity_analysis_results.json: Parametric sensitivity results JSON.
+- results/backup_pre_audit/: Complete timestamped backup of prior run results.
+
+
+================================================================================
+14. METHODOLOGY-WRITING BLUEPRINT
+================================================================================
+Academic Paper Structure & Evidence Mapping:
+
+1. Research Design:
+   - Framework: Observational study of policy impact using change scores (2016-2021).
+   - Evidence Source: Section 1 of this document; results/causal_ml_report.md.
+
+2. Study Setting & Population:
+   - Framework: 720 districts in India across 36 States/UTs.
+   - Evidence Source: results/data_validation_report.json.
+
+3. Treatment Definition & Geographic Crosswalk:
+   - Framework: Binary ADP designation based on official NITI launch roster.
+   - Evidence Source: results/adp_treatment_crosswalk_revised.csv.
+
+4. Outcome Variable Construction:
+   - Framework: District-level change in child underweight prevalence (NFHS-4 to NFHS-5).
+   - Evidence Source: Section 3 of this document; results/data_validation_report.json.
+
+5. Covariate Selection & Pre-Treatment Integrity:
+   - Framework: 5 heterogeneity moderators (X), 5 confounders (W), 8 pscore covariates.
+   - Evidence Source: src/04_causal_ml_experiment.py lines 45-70.
+
+6. Causal Identification Assumptions:
+   - Framework: Conditional unconfoundedness, common support, SUTVA.
+   - Evidence Source: Section 6 of this document.
+
+7. Propensity Score Overlap & Trimming:
+   - Framework: Bounding to [0.0073, 0.6322]; trimming 35 control and 4 treated units.
+   - Evidence Source: results/propensity_score_overlap.png; results/covariate_balance_overlap.csv.
+
+8. Econometric & Machine Learning Estimators:
+   - Framework: State-clustered OLS benchmark, LinearDML (Ridge+LogReg), CausalForestDML.
+   - Evidence Source: results/causal_ml_model_comparison.csv.
+
+9. Inference & Uncertainty Propagation:
+   - Framework: Pointwise asymptotic normal inference; NFHS Credible Interval propagation.
+   - Evidence Source: results/causal_ml_results.json (outcome_credible_interval_propagation).
+
+10. Software Verification:
+    - Framework: Synthetic recovery test with imposed ground-truth effect.
+    - Evidence Source: results/synthetic_recovery_test.json.
+
+
+================================================================================
+15. RESEARCH FINDINGS AND CONCLUSION-WRITING NOTES
+================================================================================
+Key Findings Summary:
+1. Null Average Impact: The primary causal forest estimate of the ADP treatment
+   effect on child underweight change is +0.2914 pp (95% CI: [-1.5191, +2.1019]),
+   indicating no statistically discernible program effect.
+2. LinearDML Concordance: The partially linear DML model yields -0.5644 pp
+   (95% CI: [-1.7176, +0.5889]), fully consistent with the null.
+3. Effect on the Treated: ATT is estimated at +1.0279 pp (95% CI: [-0.8512, +2.9071]).
+4. Minimal Statistically Significant Heterogeneity: Only 26 of 681 districts (3.82%)
+   have CATE estimates whose 95% confidence intervals exclude zero.
+5. Moderators of Heterogeneity: Baseline sanitation and child dependency are the
+   strongest predictors of effect variation across districts.
+
+Conclusion Framing Guidelines:
+- Frame findings constructively: The absence of an average effect on child
+  underweight highlights the difficulty of shifting deeply structural nutritional
+  outcomes over a short 3-year intervention window (2018-2021), especially
+  amidst COVID-19 disruptions.
+- Highlight the policy implication: Composite index rankings may incentivize
+  rapidly measurable outputs (e.g., meeting attendance, infrastructure inputs)
+  rather than complex, multi-factorial health outcomes like child stunting and
+  underweight.
+- Maintain humility: Emphasize that evaluating one indicator does not invalidate
+  the broader ADP initiative.
+
+
+================================================================================
+16. AUDIT AND VERIFICATION RECORD
+================================================================================
+Audit Status: VERIFIED WITH LIMITATIONS
+
+Justification for 'WITH LIMITATIONS':
+- The software execution, data pipeline, and econometric results are 100% verified,
+  reproducible, and numerically consistent across all outputs.
+- The 'WITH LIMITATIONS' rating reflects genuine methodological constraints of
+  the observational research design:
+  1. Only two survey periods are available; parallel pre-trends cannot be verified.
+  2. Severe baseline covariate imbalance persists despite common-support trimming.
+  3. Causal interpretation rests strictly on the unconfoundedness assumption.
+
+Audit Execution Traceability:
+- Execution Command: .\.venv\Scripts\python.exe src/04_causal_ml_experiment.py
+- Verified Output Files: All 19 expected result artifacts verified present and non-empty.
+- Backup Status: Prior results backed up to results/backup_pre_audit/.
+- Traceability Reference: All numerical values in this document correspond exactly
+  to results/causal_ml_results.json and results/causal_ml_model_comparison.csv.
+================================================================================
+END OF PRABHAVAI STAGE 1 RESEARCH HANDOFF DOCUMENT
+================================================================================

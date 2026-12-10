@@ -1,0 +1,36 @@
+{
+  "outcome": "child_underweight_change_pp (2021 prevalence minus 2016 prevalence; percentage points)",
+  "n_districts": 720,
+  "n_treated": 112,
+  "n_comparison": 608,
+  "model_1": {
+    "description": "Unadjusted first-difference regression; HC3 robust standard errors",
+    "estimate_pp": -2.040611522109966,
+    "standard_error": 0.6243650077770456,
+    "ci95": [
+      -3.2643444505600465,
+      -0.8168785936598859
+    ],
+    "p_value": 0.0010819600274131987
+  },
+  "model_2": {
+    "description": "Adjusted first-difference regression with baseline covariates and state fixed effects; state-clustered standard errors",
+    "covariates_used": [
+      "women_literacy_2016",
+      "electricity_2016",
+      "clean_cooking_fuel_2016",
+      "improved_sanitation_2016",
+      "improved_drinking_water_2016",
+      "population_under15_2016",
+      "health_insurance_2016"
+    ],
+    "estimate_pp": 0.7881226407394875,
+    "standard_error": 0.47208662496997944,
+    "ci95": [
+      -0.1371501417847396,
+      1.7133954232637145
+    ],
+    "p_value": 0.09502922801938006
+  },
+  "interpretation_warning": "Exploratory only. A causal interpretation requires a defensible treatment crosswalk, conditional parallel trends/no differential confounding, appropriate handling of geographic dependencies, and uncertainty in IPI model-based outcome estimates. With only one pre-period and one post-period, parallel pre-trends cannot be tested."
+}

@@ -1,0 +1,13 @@
+PRABHAVAI STEP 1 — DATA AUDIT
+
+Rows in analysis table: 720
+ADP-treated districts (provisional crosswalk): 112
+Comparison districts: 608
+Official list mapping: 112/112 matched; 112 unique data IDs
+
+Selected indicators: 10=Health Insurance [Any]; 20=Antenatal Care Visit [Four or More]; 37=Institutional Childbirth; 61=Probability of Dying before Five Years; 71=Child Stunting; 72=Child Underweight; 73=Child Wasting; 85=Underweight [Women]; 95=Access to Electricity; 96=Clean Cooking Fuel; 100=Improved Sanitation Facility; 101=Improved Source of Drinking Water; 111=Female School Attendance; 115=Literacy [Men]; 116=Literacy [Women]; 117=Population below 15 Years
+
+Columns with missing values:
+  men_literacy_2016: 2
+
+Caution: treatment mapping is provisional. In particular, the Soreng/West District match uses historical geography and must be reviewed before causal claims.

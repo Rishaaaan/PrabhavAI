@@ -1,0 +1,60 @@
+{
+  "pscore_covariates": [
+    "child_underweight_2016",
+    "women_literacy_2016",
+    "electricity_2016",
+    "clean_cooking_fuel_2016",
+    "improved_sanitation_2016",
+    "improved_drinking_water_2016",
+    "population_under15_2016",
+    "health_insurance_2016"
+  ],
+  "n_treated_total": 112,
+  "n_comparison_total": 608,
+  "common_support_interval": [
+    0.0073,
+    0.6322
+  ],
+  "retained_treated": 108,
+  "retained_comparison": 573,
+  "trimmed_treated": 4,
+  "trimmed_comparison": 35,
+  "trimmed_comparison_states": {
+    "Nct Of Delhi": 8,
+    "Punjab": 7,
+    "Jammu & Kashmir": 4,
+    "Maharashtra": 3,
+    "Goa": 2,
+    "Kerala": 2,
+    "Puducherry": 2,
+    "Ladakh": 1,
+    "Chandigarh": 1,
+    "Uttarakhand": 1,
+    "Sikkim": 1,
+    "Mizoram": 1,
+    "Karnataka": 1,
+    "Andaman & Nicobar Islands": 1
+  },
+  "trimmed_treated_districts": [
+    {
+      "district_name": "Chatra",
+      "state_name": "Jharkhand",
+      "pscore": 0.6700797303152176
+    },
+    {
+      "district_name": "Pashchimi Singhbhum",
+      "state_name": "Jharkhand",
+      "pscore": 0.7110140299540887
+    },
+    {
+      "district_name": "Malkangiri",
+      "state_name": "Odisha",
+      "pscore": 0.6608288903069849
+    },
+    {
+      "district_name": "Narayanpur",
+      "state_name": "Chhattisgarh",
+      "pscore": 0.66592984400673
+    }
+  ]
+}

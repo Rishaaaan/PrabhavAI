@@ -1,0 +1,43 @@
+================================================================================
+PRABHAVAI MILESTONE 2: TREATMENT MAPPING AUDIT & COVARIATE BALANCE REPORT
+================================================================================
+
+1. TREATMENT CROSSWALK AUDIT SUMMARY
+Total Official List Districts: 112
+Verified Mappings:            109 (97.3%)
+Needs Review (Boundary/Split): 3 (2.7%)
+Unresolved Mappings:          0 (0.0%)
+
+Mappings Flagged as 'Needs Review':
+  - Andhra Pradesh: Alluri Sitharamaraju (Matched ID 2)
+    Created April 2022 from Visakhapatnam & East Godavari. Launch list used Visakhapatnam.
+  - Andhra Pradesh: Parvathipuram Manyam (Matched ID 18)
+    Created April 2022 from Vizianagaram & Srikakulam. Launch list used Vizianagaram.
+  - Sikkim: Soreng (Matched ID 250 -> West District)
+    Created Dec 2021 by bifurcating West Sikkim. IPI records 4-district geography.
+
+2. COVARIATE BALANCE (STANDARDISED MEAN DIFFERENCES)
+Covariate                        Treated Mean   Comp Mean      SMD        Imbalanced (|SMD|>0.25)
+-----------------------------------------------------------------------------------------------
+child_underweight_2016           39.42          30.48          +0.869     YES (Severe)        
+child_stunting_2016              41.20          33.72          +0.882     YES (Severe)        
+child_wasting_2016               22.45          18.93          +0.499     YES                 
+women_underweight_2016           27.48          20.62          +0.834     YES (Severe)        
+women_literacy_2016              57.21          70.92          -0.989     YES (Severe)        
+electricity_2016                 78.86          89.86          -0.746     YES (Severe)        
+clean_cooking_fuel_2016          17.51          40.51          -1.001     YES (Severe)        
+improved_sanitation_2016         31.13          53.06          -0.981     YES (Severe)        
+improved_drinking_water_2016     85.43          88.61          -0.239     NO                  
+population_under15_2016          32.08          27.74          +0.833     YES (Severe)        
+health_insurance_2016            30.46          30.57          -0.004     NO                  
+antenatal_care_4plus_2016        42.01          56.89          -0.572     YES (Severe)        
+institutional_delivery_2016      71.98          83.12          -0.682     YES (Severe)        
+
+3. PROPENSITY SCORE OVERLAP & COMMON SUPPORT
+Treated Propensity Scores:    Min = 0.0073, Median = 0.3452, Max = 0.7110
+Comparison Propensity Scores: Min = 0.0027, Median = 0.0755, Max = 0.6322
+Common Support Interval:      [0.0073, 0.6322]
+Districts in Common Support:   Treated: 108 / 112, Comparison: 573 / 608
+Comparison Trimmed Outside:   35 comparison districts lack common support (p < 0.0073)
+
+================================================================================

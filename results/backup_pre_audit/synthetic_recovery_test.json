@@ -1,0 +1,15 @@
+{
+  "synthetic_sample_size": 700,
+  "n_treated_synthetic": 167,
+  "true_ate_ground_truth": -2.0,
+  "recovered_ate_estimate": -1.9749,
+  "recovered_ci_95": [
+    -2.1751,
+    -1.7746
+  ],
+  "ate_bias": 0.0251,
+  "ci_covers_ground_truth": true,
+  "cate_rank_correlation_with_truth": 0.9987,
+  "test_status": "PASSED",
+  "documentation": "Isolated software verification test. Demonstrates that LinearDML successfully recovers known negative ground truth and heterogeneity slope under non-random selection."
+}

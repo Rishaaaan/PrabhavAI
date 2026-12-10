@@ -1,0 +1,713 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% Core packages (all pre-installed on Overleaf)
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% Helper macros for clean monospace paths/identifiers and table columns
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\footnotesize #1}}
+\newcommand{\us}{\_\allowbreak}
+\newcommand{\bs}{\textbackslash\allowbreak}
+
+% TikZ styles for crisp publication-grade vector diagrams
+\tikzset{
+  flowbox/.style={
+    draw=black!80,
+    line width=0.6pt,
+    rounded corners=2.5pt,
+    fill=black!3,
+    align=center,
+    font=\footnotesize,
+    inner sep=5pt
+  },
+  flowarrow/.style={
+    -{Stealth[length=5pt,width=4pt]},
+    line width=0.65pt,
+    draw=black!80
+  }
+}
+
+\begin{document}
+
+\title{PrabhavAI: An AI-Based, Multi-Scale System for Predicting Government Policy Impact and Supporting Decisions}
+
+\author{
+\IEEEauthorblockN{Omeesha Dwivedi}
+\IEEEauthorblockA{\textit{B.Tech. Computer Science and Engineering}\\
+\textit{(Artificial Intelligence and Machine Learning)}
+% \\Institution Name, City, Country
+% \\email@domain.com
+}
+\and
+\IEEEauthorblockN{Rishan Rajesh Gupta}
+\IEEEauthorblockA{\textit{B.Tech. Computer Science and Engineering}\\
+\textit{(Artificial Intelligence and Machine Learning)}
+% \\Institution Name, City, Country
+% \\email@domain.com
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Government programmes are rolled out across regions that differ in income, education, health, infrastructure, population and many other local conditions, so the same programme rarely produces the same result in every district. Most policy evaluation studies ask whether a programme had an effect overall. An analyst working for a government, however, often needs to know where the effect was stronger or weaker and which local conditions might be linked to that difference. This paper lays the research foundation for PrabhavAI, a proposed decision support system for studying the regional impact of government policies. We use the Aspirational Districts Programme (ADP) as the first case study because it has a defined set of districts, a set of development indicators and publicly documented monitoring data. We review the literature on policy evaluation, causal machine learning, heterogeneous treatment effects and spatial analysis. Earlier work shows that ADP can be evaluated with propensity score matching and difference in differences, that machine learning methods can estimate treatment effects that vary between groups, and that geographic structure creates its own methodological problems. Building on this, our Stage 1 analysis applies causal machine learning to the association between ADP designation and the change in child-underweight prevalence, and explores how that association varies across districts with baseline characteristics. We compare an adjusted change-score benchmark with LinearDML and CausalForestDML, and we document the diagnostics and assumptions needed to read the estimates with care. None of the three models gives statistically significant evidence of an average effect, the estimates differ in sign across specifications, and covariate balance remains poor even after trimming. The results are therefore best read as exploratory. The longer-term PrabhavAI system is meant to give government analysts evidence, regional estimates and a clear statement of uncertainty. It is not meant to replace expert judgement.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Causal machine learning, heterogeneous treatment effects, Aspirational Districts Programme, Double Machine Learning, Causal Forest, policy impact evaluation, decision support systems.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Government policies are seldom experienced in the same way across a whole country. India shows large differences between districts in employment, income, health services, education, infrastructure, agriculture and population characteristics. These differences matter for evaluation, because a policy that brings a clear improvement in one place may bring a much smaller one somewhere else. A single average result can hide exactly the regional information that planners need.
+
+Artificial intelligence and machine learning have opened up new ways of working with large policy datasets. Ordinary machine learning, though, is mostly about prediction and pattern recognition. A policy evaluation question is of a different kind: it asks whether an intervention contributed to an observed change. Causal machine learning tries to bring causal inference and machine learning together, so that complex relationships and differences in treatment effects can be studied.
+
+PrabhavAI is proposed as a decision support application built around this problem. Its long-term aim is to help analysts examine the possible effects of policies at different geographic levels and to give domain experts evidence they can review. This research does not assume that an AI model can make a policy decision on its own.
+
+\subsection{Problem Identification and Background}
+\label{sec:problem}
+
+The central problem we consider is how hard it is to understand how the effect of a development programme differs from one region to another. Districts start from different conditions, hold different levels of resources and differ in institutional capacity, and all of this can shape how an intervention turns out.
+
+Take two districts that receive the same programme. One may improve more simply because it already has better infrastructure or better service availability. The other may need a different level or kind of support. An evaluation that reports one national or average effect may therefore not tell regional planners enough.
+
+Our research question is thus wider than ``does the programme work?'' We also ask whether its effect varies between districts, and whether measurable regional characteristics help explain that variation.
+
+\subsection{Case Study: The Aspirational Districts Programme}
+\label{sec:adp}
+
+The Aspirational Districts Programme (ADP) was launched in January 2018 and targets 112 districts identified for accelerated development. NITI Aayog organises the programme around five broad areas: Health and Nutrition, Education, Agriculture and Water Resources, Financial Inclusion and Skill Development, and Infrastructure. Progress is tracked through 49 key performance indicators and a system based on incremental improvement~\cite{niti_adp}.
+
+This makes ADP a useful case for our work, since it has a clear geographic unit and a multidimensional development framework. NITI Aayog also describes data as the foundation of the programme and reports that district progress is monitored through the programme's data systems~\cite{niti_adp,niti_data}.
+
+We treat ADP as a first case study, not as a claim that the proposed method applies only to this programme. If the method works well, the same framework could in principle be adapted to other geographically distributed government programmes.
+
+\subsection{Research Questions, Objectives, and Scope}
+\label{sec:rq_obj_scope}
+
+This study is guided by four research questions:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=3pt]
+  \item Can causal machine learning identify differences in the estimated impact of the Aspirational Districts Programme across Indian districts?
+  \item Which socioeconomic and geographic characteristics are associated with variation in estimated programme effects?
+  \item In a future spatial extension, would incorporating geographic structure give additional information compared with a conventional causal evaluation?
+  \item How can heterogeneous policy impact estimates be presented clearly enough for policy analysts to review?
+\end{enumerate}
+
+To address these questions, our research objectives are to:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=3pt]
+  \item Build a district-level research dataset from relevant public Indian data sources.
+  \item Establish a conventional causal evaluation baseline for comparison.
+  \item Evaluate suitable causal machine learning methods for heterogeneous treatment effect estimation.
+  \item Examine whether geographic structure affects the estimated regional treatment effects.
+  \item Identify regional characteristics associated with differences in estimated programme impacts.
+  \item Develop an interpretable analytical output that can later serve as the intelligence layer of the PrabhavAI application.
+\end{enumerate}
+
+This paper started as a problem-identification and literature-review draft and now incorporates the completed Stage~1 empirical work. Section~\ref{sec:methodology} describes the district-level dataset, the treatment and outcome definitions, the geographic crosswalk, the common-support diagnostics, the adjusted OLS benchmark, the LinearDML and CausalForestDML specifications, and the validation checks. The pipeline was implemented and run, and its technical outputs were audited for consistency. Section~\ref{sec:results} reports and discusses the main estimates, and Section~\ref{sec:conclusion} summarises the conclusions and implications for PrabhavAI.
+
+Stage~1 establishes an initial empirical workflow, but it does not include a spatial causal estimator or spatially blocked cross-validation. Those analyses remain future work, together with stronger approaches to covariate balance, uncertainty propagation, multiple comparisons, and state-level or spatially dependent inference. All conclusions must therefore stay specific to the child-underweight outcome and conditional on the assumptions and limitations set out in Section~\ref{sec:methodology}.
+
+% ============================================================================
+\section{Literature Review and Background}
+\label{sec:litreview}
+
+\subsection{Existing Government Policy Evaluation}
+\label{sec:existing_eval}
+
+Policy impact evaluation tries to establish whether an intervention is associated with a change in an outcome, after allowing for the fact that the intervention was not assigned at random. Difference in Differences (DiD) is a widely used quasi-experimental approach. It compares the change over time in a treated group with the change in a comparison group.
+
+Propensity Score Matching (PSM) is another common approach. It tries to make treated and comparison observations more alike on observed characteristics. Published work on ADP has combined propensity score matching with DiD to study health and nutrition outcomes, using National Family Health Survey (NFHS) data~\cite{agarwal2024}.
+
+These methods are a sensible starting point for us. The reason for bringing in machine learning is not to discard them, but to find out whether we can learn more about how effects vary between districts.
+
+\subsection{AI, Causal Machine Learning, and Heterogeneous Treatment Effects}
+\label{sec:causal_ml_hte}
+
+Machine learning can handle many variables and complicated relationships, but prediction alone does not establish causation. Causal machine learning addresses this by combining ideas from causal inference with flexible learning models~\cite{lechner2023}.
+
+One important strand is the estimation of heterogeneous treatment effects. Rather than reporting a single effect for everyone, the analysis estimates how the effect changes with observed characteristics. Methods discussed in the literature include causal forests, meta-learners and double machine learning, with applications to heterogeneous public policy evaluation~\cite{chernozhukov2018,kreif2022,wager2018}.
+
+For PrabhavAI this matters because district characteristics can be used to investigate why estimated programme effects differ. The model would not simply announce that ``the policy will succeed.'' It would instead investigate the estimated effect under stated assumptions, and present the uncertainty and limitations next to the result.
+
+A heterogeneous treatment effect means that an intervention affects different units differently. In this project the units of interest are mainly Indian districts. Suppose two districts receive the same programme, and the first improves substantially while the second barely changes. That difference is directly relevant to policy analysis, yet a conventional average treatment effect can conceal it.
+
+We therefore work with conditional treatment effects, where the estimated effect is allowed to vary with observed district characteristics. These might include socioeconomic conditions, infrastructure, demographic variables or other factors that the available data support.
+
+\subsection{Spatial and Geographic Causal Machine Learning}
+\label{sec:spatial_cml}
+
+District data are geographically connected. Neighbouring districts can share transport systems, labour markets, environmental conditions, migration patterns and economic ties, so treating each district as a fully independent observation may miss part of the structure in the data.
+
+Credit and Lehnert studied causal machine learning methods for heterogeneous treatment effects in spatial data. They point out that ordinary random training and testing splits can break up the geographic structure of the observations, and they examine alternatives for spatial settings~\cite{credit2024}.
+
+This is relevant because PrabhavAI is ultimately meant to explain policy impacts across regions. Our current Stage~1 implementation does not include a spatial causal estimator or spatially blocked cross-validation. We therefore treat geographic dependence as a limitation of the present analysis and as a priority for later work.
+
+\subsection{Existing Research on the Aspirational Districts Programme}
+\label{sec:existing_adp}
+
+Earlier research has already asked whether ADP is associated with changes in development outcomes. This matters because our work should extend what exists rather than repeat it.
+
+Published studies have used NFHS data and quasi-experimental techniques to examine health and nutrition outcomes. Other studies have compared aspirational and non-aspirational districts on development indicators. Together they show that ADP can be studied quantitatively and that outcomes differ across districts.
+
+We take one step further and ask whether machine-learning-based causal methods can reveal variation in estimated programme effects across districts, and whether geographic and socioeconomic characteristics are related to that variation.
+
+\subsection{Available Indian Data Sources}
+\label{sec:data_sources}
+
+Table~\ref{tab:data_sources} lists the main data sources we considered. Having data available is not the same as having data that fit together. Before any modelling, district boundaries, time periods, variable definitions, missing values and measurement differences all need to be checked. Combining datasets without checking what the variables actually mean can easily produce misleading results.
+
+\begin{table*}[t]
+\centering
+\caption{Candidate Indian Data Sources for the District-Level Dataset}
+\label{tab:data_sources}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{4.5cm} Y Y}
+\toprule
+\textbf{Source} & \textbf{Possible use} & \textbf{Relevance} \\
+\midrule
+Aspirational Districts Programme data & Programme indicators and district progress & Primary case study information \\
+National Family Health Survey & Health, demographic and household outcomes & Pre- and post-programme outcome measures \\
+National Data and Analytics Platform & Economic and socioeconomic indicators & Potential district covariates \\
+Other government datasets & Education, labour, infrastructure and related indicators & Additional explanatory variables \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Research Gap}
+\label{sec:gap}
+
+Each major component of this project has already been studied on its own. Government development programmes have been evaluated with quasi-experimental methods. Causal machine learning has been developed for estimating heterogeneous treatment effects. Spatial causal machine learning has looked at the extra problems that geographically structured observations create. Indian policy data platforms have also shown the value of combining geographic and temporal information.
+
+The broader PrabhavAI agenda is to bring these strands together for Indian district-level development programmes. The completed Stage~1 analysis sets up an initial, non-spatial causal machine learning workflow for estimating average and district-specific associations. A spatially aware design remains a future extension and is not part of what we tested here.
+
+At this stage the gap should be read as a research hypothesis, not as a claim that no earlier study exists. We will expand and check the literature review before the final paper makes any stronger claim of novelty.
+
+% ============================================================================
+\section{Stage 1 Methodology}
+\label{sec:methodology}
+
+\subsection{Research Design and Analytical Objective}
+\label{sec:research_design}
+
+We use an observational, district-level change-score design to ask whether ADP designation is associated with the change in child-underweight prevalence between 2016 and 2021, and whether that association differs with baseline district characteristics. ADP began in January 2018, between the two survey rounds. The unit of analysis is the district, not the individual child or household. Outcomes come from the published India Policy Insights (IPI) district estimates based on NFHS-4 and NFHS-5. We do not re-estimate prevalence from individual-level NFHS microdata~\cite{rajpal2025,nfhs4,nfhs5}.
+
+The design is an adjusted change-score analysis using causal machine learning estimators. It is \emph{not} a validated multi-period difference-in-differences design. There is only one pre-programme survey round, so parallel trends before ADP cannot be assessed. Any causal reading also depends on assumptions about treatment assignment, overlap, interference and measurement, and fitting a model cannot verify those assumptions.
+
+The analysis has two aims: to estimate an average effect for districts inside the observed common-support region, and to explore whether estimates vary with measured baseline characteristics. Because the outcome is child underweight, the findings should not be generalised to all 49 ADP key performance indicators or to other government policies without separate evidence.
+
+\subsection{Study Setting, Data Source, and Unit of Analysis}
+\label{sec:study_setting}
+
+The analysis dataset is \code{data/\allowbreak processed/\allowbreak ipi\us nutrition\us analysis\us candidates.csv}, which holds 720 unique district records. IPI provides district-specific prevalence estimates for health and social-determinant indicators using NFHS-4 (2015--2016), NFHS-5 (2019--2021) and multilevel small-area estimation. Its published data descriptor covers 720 districts as well as parliamentary constituencies~\cite{rajpal2025}. These are model-based district estimates and not error-free census measures. The source data include 2016 and 2021 child-underweight prevalence estimates with the endpoints of their 95\% credible intervals, alongside baseline socioeconomic, health, infrastructure and demographic variables.
+
+Treatment status was assigned from the historical official ADP launch roster of 112 designated districts. District names were reconciled with the IPI administrative units through the project's audited crosswalk (\code{results/\allowbreak adp\us treatment\us crosswalk\us revised.csv}). The audit classified 109 mappings as verified and three as provisional or boundary-sensitive: Alluri Sitharama Raju and Parvathipuram Manyam in Andhra Pradesh, and Soreng in Sikkim. These cases come from administrative changes after the launch and from differences between historical and later district geography, so we kept a sensitivity analysis that excludes Andhra Pradesh and Sikkim.
+
+The full analytic dataset has 112 ADP-treated and 608 comparison districts. The variables used in the main models have no missing values in the 720-record dataset. The preparation pipeline merges baseline and endline indicator values by \code{district\us id} and creates the outcome as the endline minus the baseline prevalence. Two missing values in \code{men\us literacy\us 2016} were noted in the broader source file, but that variable is not used in any model reported here.
+
+\subsection{Treatment, Outcome, and Estimands}
+\label{sec:estimands}
+
+Treatment is a binary indicator $T_i$, with $T_i = 1$ for a district on the historical 112-district ADP launch roster and $T_i = 0$ otherwise. This measures programme \emph{designation}. It does not measure the amount, timing or quality of implementation in each district.
+
+The outcome is the change in child-underweight prevalence, in percentage points (pp):
+\begin{equation}
+\Delta Y_i = Y_{i,2021} - Y_{i,2016}.
+\label{eq:outcome}
+\end{equation}
+The indicator is the prevalence of children under five whose weight-for-age is below $-2$ standard deviations of the WHO child growth standard, as operationalised in the source data and the NFHS indicator framework~\cite{rajpal2025,nfhs4,nfhs5}. A negative change means prevalence fell between rounds, and a positive change means it rose. A negative treatment-effect estimate would therefore indicate a more favourable change for ADP-designated districts relative to their estimated counterfactual, while a positive estimate would indicate a less favourable relative change.
+
+The target quantities are expressed through potential outcomes. For district $i$, $Y_i(1)$ and $Y_i(0)$ denote the change that would be observed under ADP designation and under non-designation, and only one of the two is ever observed. The primary estimand is the average treatment effect within the common-support sample,
+\begin{equation}
+\begin{split}
+\mathrm{ATE}_{\mathrm{CS}} = \mathbb{E}\big[Y_i(1) - Y_i(0) \;\big|\; & i \text{ is retained in} \\
+& \text{common support}\big].
+\end{split}
+\label{eq:ate_cs}
+\end{equation}
+We also report the average treatment effect on the treated districts (ATT) in the relevant estimation sample, and conditional average treatment effects (CATEs),
+\begin{equation}
+\tau(x) = \mathbb{E}\big[Y_i(1) - Y_i(0) \mid X_i = x\big],
+\label{eq:cate}
+\end{equation}
+to examine possible variation across baseline characteristics. These estimates are causal only if the identification assumptions described below are credible.
+
+\subsection{Variables and Model Specification}
+\label{sec:variables}
+
+Baseline variables play three roles. $X$ contains the features over which treatment-effect heterogeneity is estimated. $W$ contains additional adjustment controls for the DML nuisance models. $Z$ is used to estimate propensity scores for common-support trimming. All are 2016 baseline measures. Their role depends on the estimator, and a variable's presence in the dataset does not mean it enters every model. Table~\ref{tab:variables} summarises the roles.
+
+\begin{table*}[t]
+\centering
+\caption{Operational Definitions and Model-Specific Variable Roles Based on the Audited Stage 1 Implementation}
+\label{tab:variables}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{2.5cm} L{5.3cm} Y Y}
+\toprule
+\textbf{Role} & \textbf{Dataset variables} & \textbf{Meaning / timing} & \textbf{Used in} \\
+\midrule
+Outcome $Y$ & \code{child\us underweight\us change\us pp} & 2016--2021 change (pp) & All outcome models \\
+Treatment $T$ & \code{adp\us treated} & Binary historical ADP launch designation & All treatment-effect models \\
+Heterogeneity features $X$ &
+  \code{child\us underweight\us 2016};
+  \code{women\us literacy\us 2016};
+  \code{clean\us cooking\us fuel\us 2016};
+  \code{improved\us sanitation\us 2016};
+  \code{population\us under15\us 2016}
+  & Baseline nutritional status, literacy, household fuel, sanitation, child population share & LinearDML and CausalForestDML \\
+Additional controls $W$ &
+  \code{electricity\us 2016};
+  \code{improved\us drinking\us water\us 2016};
+  \code{health\us insurance\us 2016};
+  \code{antenatal\us care\us 4plus\us 2016};
+  \code{institutional\us delivery\us 2016}
+  & Baseline infrastructure and maternal-health-service indicators & LinearDML and CausalForestDML nuisance models \\
+Propensity-score variables $Z$ &
+  \code{child\us underweight\us 2016};
+  \code{women\us literacy\us 2016};
+  \code{electricity\us 2016};
+  \code{clean\us cooking\us fuel\us 2016};
+  \code{improved\us sanitation\us 2016};
+  \code{improved\us drinking\us water\us 2016};
+  \code{population\us under15\us 2016};
+  \code{health\us insurance\us 2016}
+  & Eight baseline variables plus an intercept in a logistic model & Common-support selection; not a separate outcome model \\
+OLS controls $Q$ & The same eight variables as $Z$ & Eight baseline covariates & Adjusted OLS benchmark, with state fixed effects \\
+Identifiers / grouping & \code{district\us id}; \code{district\us name}; \code{state\us name} & District identifier, label and state grouping & ID checks; state fixed effects and clustering in OLS \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Data Preparation and Geographic Harmonisation}
+\label{sec:data_prep}
+
+The script \code{src/\allowbreak 01\us prepare\us dataset.py} reads the IPI indicator data, joins baseline and endline values on the district identifier, and builds the analysis variables. The checks found 720 unique district IDs, no duplicate records, no missing values in the primary analysis variables, and valid credible-interval bounds around the source estimates. The stored outcome differs from a direct 2021-minus-2016 calculation by no more than about $1 \times 10^{-5}$ percentage points, which is consistent with floating-point precision.
+
+District names and boundaries have changed over time, so treatment status was not assigned by name matching alone. The historical ADP roster was reconciled with the district geography in the IPI file. Three boundary-sensitive mappings remain in the audited treatment file, and we examine them through a sensitivity analysis. The resulting roster contains 112 treated districts. Where the IPI data keep an earlier administrative geography, newly created districts are not treated as separate programme units, and the crosswalk together with the stated sensitivity definition determines the coding.
+
+\subsection{Propensity Scores, Common Support, and Covariate Balance}
+\label{sec:overlap_balance}
+
+A logistic regression with an intercept estimated each district's propensity score, $e(Z_i) = P(T_i = 1 \mid Z_i)$, from the eight variables in Table~\ref{tab:variables}. Common support was defined as the intersection of the treated and comparison score ranges: the lower limit is the higher of the two group minima, and the upper limit is the lower of the two group maxima. This gave an overlap interval of $[0.0073, 0.6322]$.
+
+Applying this rule removed 4 treated districts above the upper bound and 35 comparison districts below the lower bound. The primary common-support sample therefore contains 681 districts, of which 108 are treated and 573 are comparison. We also built a boundary-robust sample by excluding Andhra Pradesh and Sikkim from the retained overlap sample. It contains 652 districts (104 treated and 548 comparison). Fig.~\ref{fig:sample_construction} shows how the samples were built.
+
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[flowbox, text width=7.2cm] (cand) {
+    \textbf{Candidate analysis dataset}\\
+    720 districts: 112 ADP-treated + 608 comparison
+  };
+  \node[flowbox, text width=7.2cm, below=1.25cm of cand] (cs) {
+    \textbf{Propensity-score common support}\\
+    Retain 681: 108 treated + 573 comparison
+  };
+  \coordinate[below=1.15cm of cs.south] (mid);
+  \node[flowbox, text width=6.2cm, anchor=north east] (br) at ([xshift=-0.55cm]mid) {
+    \textbf{Boundary-robust sample}\\
+    Exclude Andhra Pradesh and Sikkim\\
+    652: 104 treated + 548 comparison
+  };
+  \node[flowbox, text width=6.2cm, anchor=north west] (prim) at ([xshift=0.55cm]mid) {
+    \textbf{Primary common-support sample}\\
+    ATE / ATT and CATE estimation\\
+    $N = 681$
+  };
+
+  \draw[flowarrow] (cand.south) -- node[right=4pt, align=left, font=\scriptsize] {Trim 35 controls below lower bound\\and 4 treated above upper bound} (cs.north);
+  \draw[flowarrow] (cs.south) -- (br.north);
+  \draw[flowarrow] (cs.south) -- (prim.north);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Sample construction for the primary overlap analysis and the boundary-robust sensitivity sample. Boundary sensitivity is secondary and does not replace the primary overlap sample.}
+\label{fig:sample_construction}
+\end{figure*}
+
+We assessed balance before and after trimming with standardised mean differences (SMDs), using $|\mathrm{SMD}| \le 0.10$ as the usual reference for acceptable balance. After trimming, 12 of the 13 assessed covariates were still outside that threshold, and nine had absolute SMDs above 0.50. The trimmed SMD was $+0.773$ for baseline child underweight, $-0.896$ for women's literacy, $-0.898$ for clean cooking fuel and $-0.894$ for improved sanitation. Health-insurance coverage was within the threshold ($\mathrm{SMD} = -0.045$). Trimming improved overlap but did not produce strong balance. This is a substantial limitation, and machine learning does not remove it automatically.
+
+\subsection{Estimation Strategy and Model Configurations}
+\label{sec:estimation}
+
+We fitted and compared three estimator classes: an adjusted OLS change-score benchmark, LinearDML and CausalForestDML. All use the same treatment definition and outcome, but the adjustment structure differs by estimator. The specifications therefore give complementary estimates, not models that differ only in the algorithm.
+
+\subsubsection{Adjusted OLS Change-Score Benchmark}
+We estimated the benchmark with \code{statsmodels.formula.api.ols}, using $\Delta Y_i$ as the dependent variable and the coefficient on \code{adp\us treated} as the parameter of interest. The model adjusts for the eight baseline covariates $Q$ in Table~\ref{tab:variables} and includes state fixed effects through \code{C(state\us name)}. Standard errors are clustered by state. The specification is
+\begin{equation}
+\Delta Y_i = \alpha + \tau T_i + \boldsymbol{\beta}^{\top} Q_i + \delta_{s(i)} + \varepsilon_i,
+\label{eq:ols}
+\end{equation}
+where $\delta_{s(i)}$ denotes state fixed effects and $\varepsilon_i$ the residual. The coefficient $\tau$ is an adjusted difference in observed district-level change scores under this model. A causal reading needs the identifying assumptions and remains exposed to residual confounding. Since the outcome is a single change score and there are no multiple pre-treatment outcome periods, we do not report this model as a validated multi-period DiD. The state-clustered uncertainty calculation also rests on a fairly small number of state and UT clusters (36), and no separate small-cluster correction is documented.
+
+\subsubsection{LinearDML}
+LinearDML was implemented with \code{econml.dml.LinearDML}~\cite{chernozhukov2018,battocchi2019}. It used five-fold cross-fitting (\code{cv=5}), \code{random\us state=42} and a binary treatment declaration. The outcome nuisance function was a scikit-learn pipeline of \code{StandardScaler} followed by \code{Ridge(alpha=10.0, random\us state=42)}. The treatment nuisance function was a pipeline of \code{StandardScaler} followed by \code{LogisticRegression(C=1.0, max\us iter=1000, random\us state=42)}. The five $X$ variables were supplied as effect-modifier features and the five $W$ variables as additional controls.
+
+Within each fold, the nuisance models learn the outcome and treatment functions from the baseline features and controls. Predictions for the observations held out of that fold are then used to build residualised outcomes and treatment values. The final orthogonal stage estimates an effect function that is linear in $X$. Cross-fitting prevents an observation's own fitted nuisance prediction from driving its residual, and orthogonalisation reduces sensitivity to some regularisation error in the nuisance models~\cite{chernozhukov2018}. Neither step corrects unmeasured confounding or resolves the severe imbalance we observed.
+
+\subsubsection{CausalForestDML}
+CausalForestDML was implemented with \code{econml.dml.CausalForestDML}~\cite{wager2018,battocchi2019} to allow nonlinear heterogeneity in treatment effects. The outcome nuisance model was a \code{RandomForestRegressor} with 300 trees, maximum depth 6, minimum leaf size 10, \code{random\us state=42} and \code{n\us jobs=-1}. The treatment nuisance model was a \code{RandomForestClassifier} with the same tree count, depth, leaf size, seed and parallelisation. The causal forest itself used 400 trees (\code{n\us estimators=400}), minimum leaf size 15, a discrete treatment, five-fold cross-fitting and \code{random\us state=42}. According to the handoff documentation, honest, subsampled causal-tree estimation is enabled through the estimator's configuration and defaults.
+
+As in LinearDML, $X$ defines the characteristics over which conditional effects are estimated and $W$ supplies additional adjustment controls. After orthogonal nuisance estimation, the forest estimates a flexible $\tau(X)$ instead of requiring effects to change linearly with the five $X$ features. District-level intervals are pointwise and not state-clustered. This matters because districts can share state-level shocks and geographic spillovers.
+
+\subsection{Cross-Fitting and Analysis Workflow}
+\label{sec:workflow}
+
+Fig.~\ref{fig:workflow} gives the end-to-end workflow, and Fig.~\ref{fig:dml_concept} shows the conceptual DML computation used by both LinearDML and CausalForestDML.
+
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[node distance=0.95cm and 0.9cm]
+  % Row 1
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm] (s1) {
+    \textbf{1. Source data}\\
+    IPI district estimates\\
+    NFHS-4 (2015--16)\\
+    NFHS-5 (2019--21)
+  };
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm, right=of s1] (s2) {
+    \textbf{2. Define study}\\
+    112-district ADP roster\\
+    District crosswalk\\
+    720 candidate districts
+  };
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm, right=of s2] (s3) {
+    \textbf{3. Construct variables}\\
+    Outcome: $2021 - 2016$\\
+    Baseline covariates\\
+    ID / missingness checks
+  };
+
+  % Row 2
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm, below=1.0cm of s1] (s4) {
+    \textbf{4. Check overlap}\\
+    Logit propensity score\\
+    Common support $[0.0073, 0.6322]$\\
+    681 retained districts
+  };
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm, right=of s4] (s5) {
+    \textbf{5. Estimate benchmark}\\
+    Adjusted OLS\\
+    State fixed effects\\
+    State-clustered SEs
+  };
+  \node[flowbox, text width=3.9cm, minimum height=1.75cm, right=of s5] (s6) {
+    \textbf{6. Estimate causal ML}\\
+    LinearDML\\
+    CausalForestDML\\
+    5-fold cross-fitting
+  };
+
+  % Row 3
+  \node[flowbox, text width=4.5cm, minimum height=1.6cm, below=0.9cm of s5] (s7) {
+    \textbf{7. Diagnose and report}\\
+    ATE / ATT / CATE\\
+    Boundary and endpoint sensitivity\\
+    Uncertainty and caveats
+  };
+
+  \draw[flowarrow] (s1.east) -- (s2.west);
+  \draw[flowarrow] (s2.east) -- (s3.west);
+  \draw[flowarrow] (s3.south) -- ++(0,-0.50) -| (s4.north);
+  \draw[flowarrow] (s4.east) -- (s5.west);
+  \draw[flowarrow] (s5.east) -- (s6.west);
+  \draw[flowarrow] (s6.south) |- (s7.east);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{End-to-end workflow from source data and treatment mapping to estimates and diagnostics. The analysis is observational, and these steps do not by themselves establish causal identification.}
+\label{fig:workflow}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[flowbox, text width=3.0cm] (inp) {
+    \textbf{Inputs}\\
+    $Y =$ prevalence change\\
+    $T =$ ADP designation\\
+    $X =$ effect modifiers\\
+    $W =$ controls
+  };
+  \node[flowbox, text width=3.5cm, anchor=west] (my) at ([xshift=1.0cm, yshift=0.95cm]inp.east) {
+    \textbf{Outcome nuisance model}\\
+    $m_Y(X, W) = \mathbb{E}[Y \mid X, W]$
+  };
+  \node[flowbox, text width=3.5cm, anchor=west] (mt) at ([xshift=1.0cm, yshift=-0.95cm]inp.east) {
+    \textbf{Treatment nuisance model}\\
+    $m_T(X, W) = \mathbb{E}[T \mid X, W]$
+  };
+  \node[flowbox, text width=2.9cm, anchor=west] (res) at ([xshift=5.9cm]inp.east) {
+    \textbf{Cross-fitted residuals}\\
+    $Y - \hat{m}_Y$\\
+    $T - \hat{m}_T$
+  };
+  \node[flowbox, text width=3.4cm, right=0.95cm of res] (est) {
+    \textbf{Final effect estimation}\\
+    LinearDML: linear $\tau(X)$\\
+    CausalForestDML: flexible $\tau(X)$
+  };
+
+  \draw[flowarrow] (inp.east) -- (my.west);
+  \draw[flowarrow] (inp.east) -- (mt.west);
+  \draw[flowarrow] (my.east) -- (res.west);
+  \draw[flowarrow] (mt.east) -- (res.west);
+  \draw[flowarrow] (res.east) -- (est.west);
+\end{tikzpicture}
+\end{adjustbox}
+
+\vspace{4pt}
+\parbox{0.92\textwidth}{\centering\scriptsize \emph{What cross-fitting contributes:} nuisance models are fitted on other folds and produce out-of-fold predictions. Orthogonalisation reduces sensitivity to nuisance-model regularisation, but it does not remove unobserved confounding.}
+\caption{Conceptual DML computation used by LinearDML and CausalForestDML. The final effect function differs between the linear and forest estimators.}
+\label{fig:dml_concept}
+\end{figure*}
+
+The main implementation script is \code{src/\allowbreak 04\us causal\us ml\us experiment.py}. The final audit reports the command \code{.\bs .venv\bs Scripts\bs python.exe src\bs 04\us causal\us ml\us experiment.py}, exit code 0, random seed 42 and a successful run on 14 October 2026. The earlier preparation, baseline and mapping-diagnostic scripts are \code{src/\allowbreak 01\us prepare\us dataset.py}, \code{src/\allowbreak 02\us baseline\us did.py} and \code{src/\allowbreak 03\us mapping\us audit\us and\us balance.py}. The command should be run from the project root and checked against the local Windows shell before reuse.
+
+The documented computing environment was Windows 11 (AMD64) with Python 3.14.3 in a project-local \code{.venv}, EconML 0.17.0, scikit-learn 1.9.1, pandas 3.0.6, NumPy 2.5.4, SciPy 1.18.1, statsmodels 0.15.0, Numba 0.68.0, llvmlite 0.50.0, matplotlib 3.11.2 and joblib 1.6.0. Dependency installation hit a download timeout for llvmlite, so a compatible wheel was installed directly and Numba and EconML were then verified. For reproducibility, the saved \code{requirements.txt}, the exact project environment and the final script should be kept together, and package versions should not be assumed to carry over to every Python installation.
+
+\subsection{Inference, Uncertainty, and Validation}
+\label{sec:inference}
+
+ATE and ATT intervals were computed with the inference procedures built into the fitted estimators. LinearDML uses asymptotic inference from its linear final stage, while CausalForestDML reports pointwise asymptotic-normal intervals based on its forest variance estimate. These causal ML intervals are not state-clustered and do not automatically account for spatial or state-level dependence. The OLS benchmark uses state-clustered standard errors, so the uncertainty calculations are not identical across the three model classes.
+
+The source prevalence estimates come with district-specific 95\% credible intervals. As an endpoint sensitivity analysis, and not a full joint Bayesian propagation of posterior uncertainty, we refitted LinearDML on two outcome variants: an optimistic endpoint change, $Y_{2021,\mathrm{lower}} - Y_{2016,\mathrm{upper}}$, and a pessimistic endpoint change, $Y_{2021,\mathrm{upper}} - Y_{2016,\mathrm{lower}}$. These variants show how the estimates behave at selected credible-interval endpoints. They do not preserve the joint posterior distribution, the covariance between rounds, or all of the uncertainty in the small-area estimates, and they must not be described as a complete uncertainty propagation procedure.
+
+We also ran a synthetic recovery test in which the data-generating process has a known heterogeneous treatment effect. The simulation had 700 observations, including 167 treated units, three correlated baseline covariates and non-random treatment assignment. The imposed average effect was $-2.000$ percentage points, and the model returned $-1.9749$, with a 95\% interval from $-2.1751$ to $-1.7746$ and a CATE rank correlation of 0.9987. This checks the implementation under that simulated setting. It is not empirical evidence about ADP and does not show that the identification assumptions hold in the district data.
+
+\subsection{Robustness and Diagnostic Analyses}
+\label{sec:robustness}
+
+Table~\ref{tab:robustness} lists the robustness and diagnostic checks. We also computed permutation-based feature importance to describe which of the five $X$ features contributed most to variation in the fitted CATEs. The ordering was improved sanitation (27.81\%), population under 15 (21.59\%), women's literacy (19.76\%), baseline child underweight (18.26\%) and clean cooking fuel (12.58\%). These are relative importance values under the implemented procedure. They are not estimated causal effects of changing the features, and they do not prove that any feature causally modifies programme effectiveness. No family-wise error rate or false-discovery-rate correction was applied to the district-specific intervals.
+
+\begin{table*}[t]
+\centering
+\caption{Robustness and Diagnostic Checks}
+\label{tab:robustness}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{2.5cm} Y Y Y}
+\toprule
+\textbf{Check} & \textbf{Procedure} & \textbf{Reported quantities} & \textbf{Interpretation} \\
+\midrule
+Propensity-score common support & Retain districts whose scores lie in the overlap of the treated and comparison score ranges. & $N = 681$; 108 treated, 573 comparison. Bounds 0.0073--0.6322. & Defines the primary target population; residual imbalance remains. \\
+Boundary-robust sample & Exclude Andhra Pradesh and Sikkim from the retained common-support sample. & $N = 652$; 104 treated, 548 comparison. & Tests sensitivity to district reorganisation and crosswalk ambiguities. \\
+Outcome endpoint sensitivity & Refit LinearDML with optimistic and pessimistic changes built from the IPI 95\% credible-interval endpoints. & Optimistic: $-0.2332$~pp (SE 0.5519; 95\% CI $-1.3148$ to $0.8485$). Pessimistic: $-0.8633$~pp (SE 0.6375; 95\% CI $-2.1128$ to $0.3863$). & Ad-hoc endpoint check, not full joint uncertainty propagation. \\
+Synthetic known-effect recovery & Fit the designated DML pipeline to simulated data with a known heterogeneous effect. & True ATE $-2.000$~pp; recovered $-1.9749$~pp; rank correlation 0.9987. & Validates the implementation under simulated assumptions, not empirical causal identification. \\
+District CATE review & Inspect pointwise district-level intervals and their distribution. & 26/681 (3.82\%) intervals reported to exclude zero, without familywise or FDR correction. & Exploratory only; no multiplicity-adjusted inference. \\
+Spatial dependence & No spatially restricted cross-validation, adjacency model or explicit spatial error model in Stage~1. & Not implemented as a formal spatial causal ML design. & Retained for later work; proximity and spillovers may violate independence/SUTVA. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Identification Assumptions and Methodological Limitations}
+\label{sec:assumptions}
+
+Table~\ref{tab:assumptions} sets out the assumptions behind a causal reading and the main limitations of Stage~1. Taken together, these limitations mean the estimates should be read as exploratory and conditional on the stated assumptions, and not as conclusive proof that ADP caused a particular change. A non-significant estimate does not establish a zero effect. Stronger causal conclusions would need better comparability between groups, more pre-treatment outcome measurements, a clearer account of concurrent policies, and inference that handles state-level or geographic dependence.
+
+\begin{table*}[t]
+\centering
+\caption{Identification Assumptions and Methodological Limitations}
+\label{tab:assumptions}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{3.6cm} Y}
+\toprule
+\textbf{Assumption / issue} & \textbf{Relevance to this study} \\
+\midrule
+Conditional exchangeability (selection on observables) & Given the included baseline covariates, potential outcome changes are assumed independent of ADP designation. This cannot be tested with the observed data and may fail because of selection on administrative capacity, political priorities, concurrent programmes, fiscal resources or other omitted factors. \\
+Overlap / positivity & Treated and comparison districts must both appear across the relevant baseline covariate profiles. Score trimming removes extreme observations but does not itself balance all covariates, and the residual SMDs call for caution. \\
+Consistency and treatment definition & The outcome observed under a district's actual ADP designation is assumed to match the relevant potential outcome. The binary designation indicator does not capture differences in implementation intensity, programme composition or timing. \\
+No consequential interference & The standard causal reading assumes one district's treatment does not materially change its neighbours' outcomes. Shared state policies, migration, supply chains, service use and geographic spillovers make this uncertain. \\
+Measurement and outcome estimation & IPI prevalence values are model-based district estimates. The endpoint sensitivity check looks at selected bounds but does not carry the full joint uncertainty distribution through every estimator. \\
+Time design and concurrent shocks & Only NFHS-4 and NFHS-5 outcome estimates are used, so pre-treatment trends cannot be tested. NFHS-5 overlaps the COVID-19 period, and differential effects across districts may be confounded with the estimated ADP association. \\
+Dependence and geographic structure & Districts may be correlated within states and across adjacent areas. State clustering is used in OLS, but the documented DML intervals are not state-clustered. Stage~1 has no formal spatial causal model or spatially blocked cross-validation. \\
+Multiplicity and generalisation & District-level CATE intervals are pointwise and exploratory. The analysis is specific to child-underweight change for the included IPI districts and cannot establish programme-wide effects across all ADP sectors or KPIs. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Software, Files, and Reproducibility Record}
+\label{sec:reproducibility}
+
+Table~\ref{tab:reproducibility} lists the project artefacts. The reported reproducibility command from the project root is \code{.\bs .venv\bs Scripts\bs python.exe src\bs 04\us causal\us ml\us experiment.py}. The final consistency-check log records exit code 0 and a runtime of about 18.97 seconds after corrections. The source script, input data, treatment crosswalk, package-version record and generated outputs should be kept together. Before any later run, existing outputs should be preserved, and the code, JSON, CSV, Markdown report and handoff document should be confirmed to be consistent with one another.
+
+\begin{table*}[t]
+\centering
+\caption{Software, Files, and Reproducibility Record}
+\label{tab:reproducibility}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{6.4cm} Y}
+\toprule
+\textbf{Artefact role} & \textbf{Project-relative path} & \textbf{Purpose} \\
+\midrule
+Dataset preparation & \code{src/\allowbreak 01\us prepare\us dataset.py} & Creates and validates the merged district analysis variables. \\
+Baseline benchmark & \code{src/\allowbreak 02\us baseline\us did.py} & Earlier descriptive/OLS benchmark; not described as a validated multi-period DiD. \\
+Crosswalk and balance audit & \code{src/\allowbreak 03\us mapping\us audit\us and\us balance.py} & Treatment-mapping, propensity-score overlap and covariate-balance diagnostics. \\
+Main causal ML pipeline & \code{src/\allowbreak 04\us causal\us ml\us experiment.py} & LinearDML, CausalForestDML, OLS comparison, sensitivities and synthetic recovery check. \\
+Master results & \code{results/\allowbreak causal\us ml\us results.json}; \code{results/\allowbreak causal\us ml\us model\us comparison.csv} & Machine-readable estimates and cross-model comparison. \\
+District effects & \code{results/\allowbreak district\us level\us effect\us estimates.csv} & District-level CATE point estimates and intervals; exploratory. \\
+Diagnostics & \code{results/\allowbreak covariate\us balance\us overlap.csv}; \code{results/\allowbreak overlap\us propensity\us scores.json} & Balance and overlap information. \\
+Reports & \code{results/\allowbreak causal\us ml\us report.md}; \code{results/\allowbreak FINAL\us MODEL\us AND\us METHODOLOGY\us HANDOFF.txt}; \code{results/\allowbreak FINAL\us CONSISTENCY\us CHECK.txt} & Technical report, comprehensive handoff and final consistency audit. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Methodology Summary}
+\label{sec:meth_summary}
+
+Stage~1 combines an adjusted OLS change-score benchmark with LinearDML and CausalForestDML, using district-level IPI estimates. Treatment is defined from the historical ADP roster, and the outcome is the change in child-underweight prevalence from 2016 to 2021. Common-support trimming keeps 681 of the original 720 districts. Both DML models use five-fold cross-fitting and keep effect-modifier features $X$ separate from adjustment controls $W$. The analysis also includes boundary and endpoint sensitivity checks and a synthetic recovery test. It does not include a spatial causal model or multiplicity-adjusted district-level inference. Most importantly, substantial baseline imbalance remains after trimming, so any causal interpretation rests on the untestable assumption that the measured baseline variables adequately account for how districts were selected for treatment.
+
+% ============================================================================
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Analysis Sample and Outcome}
+\label{sec:res_sample}
+
+The prepared dataset held 720 unique districts: 112 designated under ADP and 608 comparison districts. After the common-support restriction, 681 districts remained (108 treated and 573 comparison). The boundary-robust sensitivity sample, which excludes Andhra Pradesh and Sikkim, contained 652 districts (104 treated and 548 comparison).
+
+The outcome was the change in child-underweight prevalence between 2016 and 2021, in percentage points. A negative estimated effect indicates a more favourable relative change for ADP-designated districts, and a positive estimate a less favourable one, subject to the assumptions of the study.
+
+\subsection{Average Treatment-Effect Estimates}
+\label{sec:res_ate}
+
+We compared three models: adjusted OLS, LinearDML and CausalForestDML. Table~\ref{tab:ate_comparison} gives their estimated average treatment effects on the common-support sample.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of Average Treatment-Effect Estimates (Common-Support Sample)}
+\label{tab:ate_comparison}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l r r r c r}
+\toprule
+\textbf{Model} & \textbf{Sample size} & \textbf{Estimate (pp)} & \textbf{Std.\ error} & \textbf{95\% confidence interval} & \textbf{$p$-value} \\
+\midrule
+Adjusted OLS    & 681 & $+0.7574$ & 0.4624 & $-0.1489$ to $+1.6636$ & 0.1014 \\
+LinearDML       & 681 & $-0.5644$ & 0.5884 & $-1.7176$ to $+0.5889$ & 0.3375 \\
+CausalForestDML & 681 & $+0.2914$ & 0.9237 & $-1.5191$ to $+2.1019$ & 0.7524 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Adjusted OLS gave a relative change of $+0.7574$ percentage points, LinearDML gave $-0.5644$, and CausalForestDML gave $+0.2914$. The estimates do not even agree in sign, which tells us the estimated association depends on the modelling specification.
+
+All three 95\% confidence intervals include zero, and all three $p$-values are above 0.05. None of the models therefore provides statistically significant evidence of an average ADP effect on child-underweight prevalence at the conventional 5\% level. That does not mean the programme had no effect. The estimates remain uncertain and may be affected by unmeasured confounding and by differences between districts.
+
+These models should also not be read as a contest in predictive accuracy. They use different estimation approaches and different uncertainty calculations, and our analysis does not show that causal machine learning is better than the adjusted OLS benchmark.
+
+\subsection{Sensitivity Analysis}
+\label{sec:res_sensitivity}
+
+We checked whether the main findings changed under alternative sample definitions and outcome assumptions (Table~\ref{tab:sensitivity}).
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity of Average Treatment-Effect Estimates}
+\label{tab:sensitivity}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{Y r c}
+\toprule
+\textbf{Analysis} & \textbf{Est.\ (pp)} & \textbf{95\% CI} \\
+\midrule
+CausalForestDML, full sample (720) & $+0.2725$ & $[-1.5175, +2.0625]$ \\
+CausalForestDML, common support (681) & $+0.2914$ & $[-1.5191, +2.1019]$ \\
+CausalForestDML, boundary-robust (652) & $+0.4171$ & $[-1.4410, +2.2753]$ \\
+CausalForestDML, ATT (treated) & $+1.0279$ & $[-0.8512, +2.9071]$ \\
+LinearDML, optimistic endpoints & $-0.2332$ & $[-1.3148, +0.8485]$ \\
+LinearDML, pessimistic endpoints & $-0.8633$ & $[-2.1128, +0.3863]$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The CausalForestDML estimate stayed positive and statistically inconclusive across the full, common-support and boundary-robust samples. The ATT was also inconclusive, since its confidence interval includes zero.
+
+The endpoint sensitivity analysis gave negative LinearDML estimates under both alternative outcome constructions, but again the confidence intervals include zero. Taken together, these checks suggest the main conclusion stays inconclusive under the specifications we tested. They do not remove confounding, and they are not a complete propagation of the uncertainty in the source prevalence estimates.
+
+\subsection{District-Level Treatment-Effect Heterogeneity}
+\label{sec:res_heterogeneity}
+
+We used CausalForestDML to ask whether the estimated relationship between ADP designation and child-underweight prevalence differed across districts. The district-specific conditional treatment-effect estimates ranged from about $-1.62$ to $+2.18$ percentage points. The median was $+0.3150$ percentage points, with an interquartile range of $0.5820$ percentage points.
+
+This range shows variation in the fitted district-level estimates, with some districts negative and others positive. It is consistent with the possibility that programme effects differ with local conditions, but it does not by itself show that the programme \emph{caused} different outcomes in those districts.
+
+The district-level confidence intervals are pointwise and not adjusted for multiple comparisons. Individual district estimates should therefore be treated as exploratory. They should not be used alone to rank districts or to decide funding allocations.
+
+\subsection{Feature Importance and Regional Characteristics}
+\label{sec:res_importance}
+
+Permutation-based feature importance was used to see which baseline characteristics contributed most to the variation in the fitted conditional treatment effects (Table~\ref{tab:importance}).
+
+\begin{table}[t]
+\centering
+\caption{Relative Feature Importance in CausalForestDML}
+\label{tab:importance}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{Y r}
+\toprule
+\textbf{Baseline characteristic} & \textbf{Relative importance} \\
+\midrule
+Improved sanitation & 27.81\% \\
+Population under 15 years & 21.59\% \\
+Women's literacy & 19.76\% \\
+Baseline child-underweight prevalence & 18.26\% \\
+Clean cooking fuel & 12.58\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Improved sanitation ranked highest at 27.81\%, followed by the population under 15 years at 21.59\%, women's literacy at 19.76\%, baseline child-underweight prevalence at 18.26\% and clean cooking fuel at 12.58\%. These values describe the model's relative feature-importance results only. They are not the causal effects of changing sanitation, literacy or any other characteristic, and more analysis is needed to establish whether these variables reliably modify programme effectiveness.
+
+\subsection{Diagnostic Findings and Reliability}
+\label{sec:res_diagnostics}
+
+Common-support trimming kept 681 of the 720 districts and removed four treated and 35 comparison districts. The estimated overlap interval for the propensity score was 0.0073 to 0.6322.
+
+Even after trimming, large differences remained between treated and comparison districts. Twelve of the 13 assessed covariates exceeded the usual absolute SMD threshold of 0.10, and nine had absolute SMDs above 0.50. For example, the SMDs were $+0.773$ for baseline child-underweight prevalence, $-0.896$ for women's literacy, $-0.898$ for clean cooking fuel and $-0.894$ for improved sanitation. So trimming widened the range of comparable observations but did not achieve adequate balance on most measured characteristics. This residual imbalance is a major limitation, because the differences between districts may influence both programme designation and outcome changes.
+
+The synthetic recovery experiment tested the implementation under simulated conditions with a known heterogeneous effect. The imposed average effect was $-2.000$ percentage points, and the fitted pipeline recovered $-1.9749$, with a 95\% confidence interval of $-2.1751$ to $-1.7746$ and a conditional-effect rank correlation of 0.9987. This supports the implementation's ability to recover the imposed effect under that particular simulated process. It does not show that the observational ADP estimates are unbiased or that the causal assumptions hold in the real district data.
+
+% ============================================================================
+\section{Conclusion and Implications for PrabhavAI}
+\label{sec:conclusion}
+
+The results give PrabhavAI an initial empirical foundation as a decision support system. The comparison shows how an analytical interface could present average-effect estimates, confidence intervals, district-level variation, feature importance and diagnostic information side by side.
+
+The findings are limited, however, to changes in child-underweight prevalence across the analysed districts. They cannot establish the overall success or failure of ADP across its several development sectors.
+
+A practical implementation should show uncertainty and data limitations next to every estimate. District-level results should prompt further investigation by policy analysts and should not automatically determine programme funding or policy decisions.
+
+Future work should improve covariate balance, bring in additional pre-programme observations, account more fully for uncertainty in the source estimates, and examine state-level and spatial dependence. Other outcomes would also be needed before extending the findings to other ADP indicators or to other government programmes.
+
+Overall, the numerical results give a documented comparison of three estimation approaches and bring out important diagnostic limitations. They are a starting point for further research and not conclusive evidence of the causal impact of ADP.
+
+% ============================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

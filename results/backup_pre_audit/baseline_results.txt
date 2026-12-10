@@ -1,0 +1,18 @@
+PRABHAVAI — EXPLORATORY BASELINE
+
+N=720, ADP treated=112, comparison=608
+
+MODEL 1: Unadjusted first-difference regression; HC3 robust standard errors
+Estimate (pp): -2.0406
+SE: 0.6244
+95% CI: [-3.2643444505600465, -0.8168785936598859]
+p-value: 0.00108
+
+MODEL 2: Adjusted first-difference regression with baseline covariates and state fixed effects; state-clustered standard errors
+Covariates used: ['women_literacy_2016', 'electricity_2016', 'clean_cooking_fuel_2016', 'improved_sanitation_2016', 'improved_drinking_water_2016', 'population_under15_2016', 'health_insurance_2016']
+Estimate (pp): 0.7881
+SE: 0.4721
+95% CI: [-0.1371501417847396, 1.7133954232637145]
+p-value: 0.09503
+
+WARNING: exploratory analysis only; not a validated causal conclusion.

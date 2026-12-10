@@ -1,0 +1,17 @@
+{
+  "dataset_path": "data\\processed\\ipi_nutrition_analysis_candidates.csv",
+  "n_records": 720,
+  "n_unique_district_ids": 720,
+  "district_id_is_unique": true,
+  "n_adp_treated": 112,
+  "n_comparison": 608,
+  "outcome_name": "child_underweight_change_pp",
+  "outcome_definition": "2021 prevalence minus 2016 prevalence (percentage points)",
+  "sign_interpretation": "Negative values indicate an improvement (reduction in child underweight); Positive values indicate deterioration.",
+  "max_calculation_discrepancy": 1e-05,
+  "calculation_verified": true,
+  "ci_valid_2016": true,
+  "ci_valid_2021": true,
+  "missing_values": {},
+  "all_required_variables_complete": true
+}

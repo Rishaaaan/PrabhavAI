@@ -1,0 +1,14 @@
+covariate,treated_mean_raw,comp_mean_raw,smd_raw,variance_ratio_raw,exceeds_target_010_raw,treated_mean_trimmed,comp_mean_trimmed,smd_trimmed,variance_ratio_trimmed,exceeds_target_010_trimmed
+child_underweight_2016,39.422,30.478,0.869,1.046,True,38.935,31.113,0.773,1.031,True
+child_stunting_2016,41.204,33.716,0.882,0.963,True,40.913,34.243,0.791,0.971,True
+child_wasting_2016,22.453,18.93,0.499,1.527,True,22.155,19.156,0.426,1.513,True
+women_underweight_2016,27.483,20.623,0.834,1.0,True,27.246,21.18,0.746,1.017,True
+women_literacy_2016,57.211,70.921,-0.989,1.028,True,57.615,69.934,-0.896,1.078,True
+electricity_2016,78.855,89.856,-0.746,1.85,True,79.217,89.31,-0.683,1.788,True
+clean_cooking_fuel_2016,17.514,40.512,-1.001,0.441,True,18.019,37.694,-0.898,0.52,True
+improved_sanitation_2016,31.133,53.056,-0.981,0.809,True,31.831,51.548,-0.894,0.858,True
+improved_drinking_water_2016,85.429,88.613,-0.239,1.12,True,85.614,88.216,-0.194,1.088,True
+population_under15_2016,32.081,27.741,0.833,1.111,True,32.002,28.039,0.757,1.149,True
+health_insurance_2016,30.46,30.565,-0.004,1.059,False,30.062,31.161,-0.045,0.989,False
+antenatal_care_4plus_2016,42.012,56.892,-0.572,0.968,True,42.29,55.533,-0.509,0.967,True
+institutional_delivery_2016,71.981,83.124,-0.682,1.08,True,72.398,82.47,-0.613,1.054,True
